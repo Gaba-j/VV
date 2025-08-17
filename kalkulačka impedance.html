@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulačka dimenzování vedení</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 700px; /* Zvětšeno pro více vstupů */
+            margin-top: 50px;
+        }
+        h1 {
+            color: #1a202c;
+            font-size: 2.25rem;
+            margin-bottom: 25px;
+            text-align: center;
+            font-weight: 700;
+        }
+        h2 {
+            color: #2d3748;
+            font-size: 1.5rem;
+            margin-top: 20px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            text-align: center;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2d3748;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+        input[type="number"]:focus, select:focus {
+            border-color: #4299e1;
+            outline: none;
+        }
+        .radio-group {
+            margin-bottom: 20px;
+        }
+        .radio-group label {
+            display: inline-flex;
+            align-items: center;
+            margin-right: 20px;
+            cursor: pointer;
+            font-weight: 400;
+        }
+        .radio-group input[type="radio"], .checkbox-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+            margin-bottom: 0;
+            cursor: pointer;
+        }
+        .checkbox-group label {
+            display: inline-flex;
+            align-items: center;
+            font-weight: 400;
+            margin-bottom: 0; /* Adjust margin for checkbox */
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #4299e1;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.125rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 10px rgba(66, 153, 225, 0.3);
+        }
+        button:hover {
+            background-color: #3182ce;
+            transform: translateY(-1px);
+        }
+        #result {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #e2e8f0;
+            border-radius: 8px;
+            font-size: 1.125rem;
+            color: #2d3748;
+            font-weight: 600;
+            text-align: center;
+            display: none;
+            word-wrap: break-word;
+        }
+        .error {
+            color: #e53e3e;
+            font-weight: 500;
+            margin-top: -10px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        .info-box {
+            background-color: #fffbeb;
+            border-left: 4px solid #f6ad55;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #7b341f;
+            font-weight: 500;
+        }
+        .result-section {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px dashed #a0aec0;
+        }
+        .result-section:last-of-type {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        .pass {
+            color: #16a34a;
+            font-weight: bold;
+        }
+        .fail {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                margin-top: 20px;
+                padding: 20px;
+            }
+            h1 {
+                font-size: 1.75rem;
+            }
+            button {
+                font-size: 1rem;
+                padding: 12px;
+            }
+            h2 {
+                font-size: 1.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Kalkulačka dimenzování vedení</h1>
+
+        <form id="dimensioningForm" class="p-6 bg-white rounded-xl shadow-lg">
+            <h2>Parametry obvodu a jištění</h2>
+            <div class="mb-4">
+                <label>Napětí sítě U0 (fázové, V):</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="voltage" value="230" checked> 230 V</label>
+                    <label><input type="radio" name="voltage" value="400"> 400 V</label>
+                </div>
+                <p class="text-sm text-gray-500 mt-1">Fázové napětí (mezi fází a zemí/nulou). Dle ČSN 33 2000-1 ed. 2 a HD 193 S2.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="numPhases">Počet fází:</label>
+                <select id="numPhases" class="form-input" required>
+                    <option value="1">1f (Jednofázový)</option>
+                    <option value="3">3f (Třífázový)</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Ovlivňuje výpočet úbytku napětí.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="nominalCurrent">Jmenovitý proud obvodu In (A):</label>
+                <input type="number" id="nominalCurrent" class="form-input" placeholder="Např. 16" required step="0.01" min="0.01">
+                <p class="text-sm text-gray-500 mt-1">Typický proud, který bude obvodem procházet. Dle ČSN 33 2000-4-43 ed. 2.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="breakerCharacteristic">Charakteristika jističe:</label>
+                <select id="breakerCharacteristic" class="form-input" required>
+                    <option value="">Vyberte charakteristiku</option>
+                    <option value="B">B (Pro domovní instalace)</option>
+                    <option value="C">C (Pro běžné spotřebiče)</option>
+                    <option value="D">D (Pro spotřebiče s velkým záběrným proudem)</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Dle ČSN 33 2000-4-41 ed. 2 (ochrana před úrazem elektrickým proudem).</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="tripCurrent">Proud potřebný k vypnutí jistícího prvku (Ia, A):</label>
+                <input type="number" id="tripCurrent" class="form-input" readonly placeholder="Bude vypočteno automaticky" step="0.01">
+                <p class="text-sm text-gray-500 mt-1" id="tripCurrentHelper">
+                    Tato hodnota je vypočtena z In a charakteristiky jističe (např. pro B-charakteristiku je Ia 5x In, pro C je 10x In, pro D je 20x In).
+                    Je to proud, který zaručí vypnutí jištění v předepsaném čase pro ochranu před úrazem elektrickým proudem. Dle ČSN 33 2000-4-41 ed. 2.
+                </p>
+            </div>
+
+            <div class="mb-4">
+                <label for="time">Maximální vypínací čas t (s):</label>
+                <select id="time" class="form-input" required>
+                    <option value="0.4" selected>0.4 s (doporučeno pro zásuvkové obvody)</option>
+                    <option value="5">5 s (pro ostatní obvody)</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Doporučené vypínací časy dle norem.</p>
+            </div>
+            
+            <div class="mb-4">
+                <label for="maxVoltageDrop">Maximální povolený úbytek napětí (%):</label>
+                <select id="maxVoltageDrop" class="form-input">
+                    <option value="3">3 % (pro osvětlení)</option>
+                    <option value="5">5 % (pro ostatní užití)</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Dle ČSN 33 2000-5-52 ed. 2, Článek 525.</p>
+            </div>
+
+            <hr class="my-6 border-gray-300 rounded-full">
+
+            <h2>Parametry kabelu a uložení</h2>
+
+            <div class="mb-4">
+                <label for="cableLength">Délka vedení (m):</label>
+                <input type="number" id="cableLength" class="form-input" placeholder="Např. 25" required step="0.1" min="0.1">
+            </div>
+
+            <div class="mb-4">
+                <label for="crossSection">Průřez vodiče (mm²):</label>
+                <select id="crossSection" class="form-input" required>
+                    <option value="">Vyberte průřez</option>
+                    <option value="1.5">1.5 mm²</option>
+                    <option value="2.5">2.5 mm²</option>
+                    <option value="4">4 mm²</option>
+                    <option value="6">6 mm²</option>
+                    <option value="10">10 mm²</option>
+                    <option value="16">16 mm²</option>
+                    <option value="25">25 mm²</option>
+                    <option value="35">35 mm²</option>
+                    <option value="50">50 mm²</option>
+                    <option value="70">70 mm²</option>
+                    <option value="95">95 mm²</option>
+                    <option value="120">120 mm²</option>
+                    <option value="150">150 mm²</option>
+                    <option value="185">185 mm²</option>
+                    <option value="240">240 mm²</option>
+                    <option value="300">300 mm²</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Dle ČSN 33 2000-5-52 ed. 2, Článek 524.</p>
+            </div>
+
+            <div class="mb-4 radio-group">
+                <label>Materiál vodiče:</label>
+                <label><input type="radio" name="material" value="copper" checked> Měď</label>
+                <label><input type="radio" name="material" value="aluminum"> Hliník</label>
+                <p class="text-sm text-gray-500 mt-1">Vlastnosti vodičů (rezistivita) dle norem.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="installationMethod">Způsob uložení (dle ČSN 33 2000-5-52 ed. 2):</label>
+                <select id="installationMethod" class="form-input" required>
+                    <option value="">Vyberte způsob uložení</option>
+                    <option value="A1">A1 - Izol. vodiče v trubce v tep. izolační stěně</option>
+                    <option value="A2">A2 - Vícežilové kabely v trubce v tep. izolační stěně</option>
+                    <option value="B1">B1 - Izol. vodiče v trubce na dřevěné/zděné stěně</option>
+                    <option value="B2">B2 - Vícežilové kabely v trubce na dřevěné/zděné stěně</option>
+                    <option value="C">C - Jednožilové/vícežilové kabely na povrchu (volně na zdi)</option>
+                    <option value="D1">D1 - Jednožilové kabely v zemi (přímé uložení)</option>
+                    <option value="D2">D2 - Vícežilové kabely v zemi (přímé uložení)</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Tyto metody uložení ovlivňují dovolený proud. Dle ČSN 33 2000-5-52 ed. 2, Příloha A.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="ambientTemperature">Teplota okolí (°C):</label>
+                <select id="ambientTemperature" class="form-input" required>
+                    <option value="10">10 °C</option>
+                    <option value="20">20 °C</option>
+                    <option value="30">30 °C (referenční)</option>
+                    <option value="40">40 °C</option>
+                    <option value="50">50 °C</option>
+                    <option value="60">60 °C</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Pro výpočet korekčního součinitele. Dle ČSN 33 2000-5-52 ed. 2, Článek 522.1 a Příloha B, Tabulka B.52.14.</p>
+            </div>
+
+            <div class="mb-4">
+                <label for="numCircuits">Počet obvodů/kabelů ve skupině (seskupení):</label>
+                <select id="numCircuits" class="form-input" required>
+                    <option value="1">1 (žádné seskupení)</option>
+                    <option value="2">2 obvody/kabely</option>
+                    <option value="3">3 obvody/kabely</option>
+                    <option value="4">4 obvody/kabely</option>
+                    <option value="5">5 obvodů/kabelů</option>
+                    <option value="6">6 obvodů/kabelů</option>
+                    <option value="7">7 obvodů/kabelů</option>
+                    <option value="8">8 obvodů/kabelů</option>
+                    <option value="9">9 obvodů/kabelů</option>
+                    <option value="12">12 obvodů/kabely</option>
+                    <option value="16">16 obvodů/kabely</option>
+                    <option value="20">20 obvodů/kabely</option>
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Pro výpočet korekčního součinitele. Dle ČSN 33 2000-5-52 ed. 2, Článek 523.5 a Příloha B, Tabulka B.52.17.</p>
+            </div>
+
+            <div class="mb-4">
+                <div class="checkbox-group mb-2">
+                    <label>
+                        <input type="checkbox" id="knowSourceImpedance" checked> Znám impedanci zdroje Zs_zdroj
+                    </label>
+                </div>
+                <input type="number" id="sourceImpedance" class="form-input" placeholder="Např. 0.05" step="0.001" min="0" value="0.05">
+                <p class="text-sm text-gray-500 mt-1" id="sourceImpedanceHelper">
+                    Odhadovaná nebo naměřená impedance sítě (např. od trafostanice/hlavního rozváděče k počátku obvodu). Pro přesný výpočet celkové Zs. Dle ČSN 33 2000-4-41 ed. 2.
+                    <span id="sourceImpedanceWarning" class="text-red-600 hidden">Při neznámé impedanci zdroje se pro výpočet uvažuje 0 Ohm, což nemusí odpovídat realitě a snižuje přesnost.</span>
+                </p>
+            </div>
+
+            <div class="error" id="errorMessage">
+                Prosím, vyplňte všechna pole správnými číselnými hodnotami.
+            </div>
+
+            <button type="submit">Provést dimenzování</button>
+
+            <div id="result" class="mt-6 p-4 bg-blue-100 rounded-lg text-blue-800 font-semibold text-center hidden">
+                <!-- Zde se zobrazí výsledek -->
+            </div>
+
+            <div class="info-box" id="disclaimerInfo">
+                <p class="font-bold mb-2">Důležité upozornění:</p>
+                <p>Tato kalkulačka poskytuje zjednodušený výpočet pro orientační účely a vychází z vybraných hodnot a metodik ČSN 33 2000-5-52 ed. 2 a ČSN 33 2000-4-41. Hodnoty dovolených proudů a korekčních součinitelů jsou zjednodušené a nemusí pokrývat všechny detaily a výjemky norem.</p>
+                <p class="mt-2">Vypočtená impedance kabelové smyčky nezahrnuje impedanci zdroje (trafostanice) ani jiné části sítě. Pro přesné určení impedance ochranné smyčky, dovoleného proudu a úbytku napětí, stejně jako pro ověření splnění všech podmínek bezpečnosti, je nutné použít podrobné výpočty dle platných norem a měřicí přístroje.</p>
+                <p class="mt-2 text-red-700 font-bold">Vždy konzultujte s kvalifikovaným elektrikářem nebo revizním technikem!</p>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // Function to calculate trip current based on nominal current and breaker characteristic
+        function calculateTripCurrent(nominalCurrent, characteristic) {
+            switch (characteristic) {
+                case 'B':
+                    return nominalCurrent * 5; // Typically 3-5x In for instantaneous trip, using 5x for conservative calculation of Ia
+                case 'C':
+                    return nominalCurrent * 10; // Typically 5-10x In, using 10x
+                case 'D':
+                    return nominalCurrent * 20; // Typically 10-20x In, using 20x
+                default:
+                    return NaN; // Or allow manual input if no characteristic selected
+            }
+        }
+
+        // Event listener for changes in nominal current or breaker characteristic
+        document.getElementById('nominalCurrent').addEventListener('input', updateTripCurrent);
+        document.getElementById('breakerCharacteristic').addEventListener('change', updateTripCurrent);
+
+        function updateTripCurrent() {
+            const nominalCurrent = parseFloat(document.getElementById('nominalCurrent').value);
+            const breakerCharacteristic = document.getElementById('breakerCharacteristic').value;
+            const tripCurrentInput = document.getElementById('tripCurrent');
+
+            if (!isNaN(nominalCurrent) && breakerCharacteristic) {
+                const calculatedIa = calculateTripCurrent(nominalCurrent, breakerCharacteristic);
+                if (!isNaN(calculatedIa)) {
+                    tripCurrentInput.value = calculatedIa.toFixed(2);
+                } else {
+                    tripCurrentInput.value = '';
+                }
+            } else {
+                tripCurrentInput.value = '';
+            }
+        }
+
+        // Function to toggle source impedance input based on checkbox
+        function toggleSourceImpedanceInput() {
+            const knowSourceImpedance = document.getElementById('knowSourceImpedance');
+            const sourceImpedanceInput = document.getElementById('sourceImpedance');
+            const sourceImpedanceWarning = document.getElementById('sourceImpedanceWarning');
+
+            if (knowSourceImpedance.checked) {
+                sourceImpedanceInput.removeAttribute('disabled');
+                sourceImpedanceInput.value = '0.05'; // Restore default value if known
+                sourceImpedanceWarning.classList.add('hidden');
+            } else {
+                sourceImpedanceInput.setAttribute('disabled', 'true');
+                sourceImpedanceInput.value = '0'; // Set to 0 if unknown
+                sourceImpedanceWarning.classList.remove('hidden');
+            }
+        }
+
+        // Event listener for source impedance checkbox
+        document.getElementById('knowSourceImpedance').addEventListener('change', toggleSourceImpedanceInput);
+
+
+        document.getElementById('dimensioningForm').addEventListener('submit', function(event) {
+            event.preventDefault(); // Prevent default form submission
+
+            // Read values from the input types
+            const voltage = parseFloat(document.querySelector('input[name="voltage"]:checked').value);
+            const numPhases = parseInt(document.getElementById('numPhases').value);
+            const nominalCurrent = parseFloat(document.getElementById('nominalCurrent').value);
+            const breakerCharacteristic = document.getElementById('breakerCharacteristic').value;
+            const time = parseFloat(document.getElementById('time').value); // Now read from select
+            const maxVoltageDrop = parseFloat(document.getElementById('maxVoltageDrop').value);
+            const cableLength = parseFloat(document.getElementById('cableLength').value);
+            const crossSection = parseFloat(document.getElementById('crossSection').value);
+            const material = document.querySelector('input[name="material"]:checked').value;
+            const installationMethod = document.getElementById('installationMethod').value;
+            const ambientTemperature = parseFloat(document.getElementById('ambientTemperature').value);
+            const numCircuits = parseInt(document.getElementById('numCircuits').value);
+            
+            // Get source impedance based on checkbox state
+            let sourceImpedance = 0;
+            if (document.getElementById('knowSourceImpedance').checked) {
+                sourceImpedance = parseFloat(document.getElementById('sourceImpedance').value);
+            }
+            // If checkbox is unchecked, sourceImpedance remains 0 from initialization
+
+
+            const errorMessage = document.getElementById('errorMessage');
+            const resultDiv = document.getElementById('result');
+
+            // --- Calculation of tripCurrent based on characteristic ---
+            const tripCurrent = calculateTripCurrent(nominalCurrent, breakerCharacteristic);
+
+            // Hide previous messages
+            errorMessage.style.display = 'none';
+            resultDiv.style.display = 'none';
+
+            // Input validation
+            if (isNaN(voltage) || isNaN(numPhases) || isNaN(nominalCurrent) || isNaN(tripCurrent) || isNaN(time) ||
+                isNaN(cableLength) || isNaN(crossSection) || !installationMethod || isNaN(ambientTemperature) || isNaN(numCircuits) ||
+                (document.getElementById('knowSourceImpedance').checked && isNaN(sourceImpedance)) || // Validate sourceImpedance only if checkbox is checked
+                voltage <= 0 || nominalCurrent <= 0 || tripCurrent <= 0 || time <= 0 || cableLength <= 0 || crossSection <= 0 ||
+                !breakerCharacteristic || (document.getElementById('knowSourceImpedance').checked && sourceImpedance < 0)) {
+                errorMessage.style.display = 'block';
+                resultDiv.textContent = '';
+                return;
+            }
+
+            // --- Calculation of Impedance of Protective Loop ---
+            const Zs_max = voltage / tripCurrent;
+            const resistivity = {
+                copper: 0.0172, // Ohm * mm^2 / m at 20°C
+                aluminum: 0.0282 // Ohm * mm^2 / m at 20°C
+            };
+            const conductorResistance = resistivity[material] * (cableLength / crossSection);
+            const cableLoopImpedance = 2 * conductorResistance; // Phase + Protective/Neutral conductor (resistive component only)
+
+            // Total impedance of protective loop (including source impedance)
+            const totalProtectiveLoopImpedance = cableLoopImpedance + sourceImpedance;
+
+
+            // --- Calculation of Permissible Current (Iz) ---
+            // Simplified base Iz values (for 2 or 3 loaded conductors, typical insulation PVC, ambient 30°C for air / 20°C for ground)
+            // These values are representative and simplified from ČSN 33 2000-5-52 ed. 2, Příloha B, Tabulka B.52.2 & B.52.3
+            const baseIzValues = {
+                copper: {
+                    '1.5': {'A1': 13, 'A2': 13, 'B1': 17.5, 'B2': 17.5, 'C': 21, 'D1': 22, 'D2': 20},
+                    '2.5': {'A1': 18, 'A2': 18, 'B1': 24, 'B2': 24, 'C': 29, 'D1': 29, 'D2': 25},
+                    '4': {'A1': 24, 'A2': 24, 'B1': 31, 'B2': 31, 'C': 38, 'D1': 38, 'D2': 33},
+                    '6': {'A1': 30, 'A2': 30, 'B1': 40, 'B2': 40, 'C': 49, 'D1': 49, 'D2': 42},
+                    '10': {'A1': 40, 'A2': 40, 'B1': 54, 'B2': 54, 'C': 67, 'D1': 67, 'D2': 58},
+                    '16': {'A1': 54, 'A2': 54, 'B1': 73, 'B2': 73, 'C': 89, 'D1': 89, 'D2': 77},
+                    '25': {'A1': 69, 'A2': 69, 'B1': 92, 'B2': 92, 'C': 112, 'D1': 112, 'D2': 97},
+                    '35': {'A1': 84, 'A2': 84, 'B1': 113, 'B2': 113, 'C': 137, 'D1': 137, 'D2': 119},
+                    '50': {'A1': 100, 'A2': 100, 'B1': 134, 'B2': 134, 'C': 163, 'D1': 163, 'D2': 141},
+                    '70': {'A1': 120, 'A2': 120, 'B1': 162, 'B2': 162, 'C': 197, 'D1': 197, 'D2': 170},
+                    '95': {'A1': 145, 'A2': 145, 'B1': 196, 'B2': 196, 'C': 238, 'D1': 238, 'D2': 206},
+                    '120': {'A1': 166, 'A2': 166, 'B1': 225, 'B2': 225, 'C': 273, 'D1': 273, 'D2': 236},
+                    '150': {'A1': 191, 'A2': 191, 'B1': 258, 'B2': 258, 'C': 312, 'D1': 312, 'D2': 270},
+                    '185': {'A1': 216, 'A2': 216, 'B1': 292, 'B2': 292, 'C': 354, 'D1': 354, 'D2': 306},
+                    '240': {'A1': 253, 'A2': 253, 'B1': 342, 'B2': 342, 'C': 415, 'D1': 415, 'D2': 360},
+                    '300': {'A1': 288, 'A2': 288, 'B1': 390, 'B2': 390, 'C': 474, 'D1': 474, 'D2': 410}
+                },
+                aluminum: {
+                    '1.5': {'A1': NaN, 'A2': NaN, 'B1': NaN, 'B2': NaN, 'C': NaN, 'D1': NaN, 'D2': NaN}, // Aluminum 1.5mm2 is not typical/recommended for many applications
+                    '2.5': {'A1': 14, 'A2': 14, 'B1': 18.5, 'B2': 18.5, 'C': 22, 'D1': 22, 'D2': 19},
+                    '4': {'A1': 19, 'A2': 19, 'B1': 25, 'B2': 25, 'C': 31, 'D1': 31, 'D2': 27},
+                    '6': {'A1': 24, 'A2': 24, 'B1': 32, 'B2': 32, 'C': 39, 'D1': 39, 'D2': 34},
+                    '10': {'A1': 32, 'A2': 32, 'B1': 44, 'B2': 44, 'C': 53, 'D1': 53, 'D2': 46},
+                    '16': {'A1': 43, 'A2': 43, 'B1': 58, 'B2': 58, 'C': 70, 'D1': 70, 'D2': 60},
+                    '25': {'A1': 56, 'A2': 56, 'B1': 75, 'B2': 75, 'C': 91, 'D1': 91, 'D2': 79},
+                    '35': {'A1': 68, 'A2': 68, 'B1': 91, 'B2': 91, 'C': 111, 'D1': 111, 'D2': 96},
+                    '50': {'A1': 81, 'A2': 81, 'B1': 109, 'B2': 109, 'C': 133, 'D1': 133, 'D2': 115},
+                    '70': {'A1': 99, 'A2': 99, 'B1': 133, 'B2': 133, 'C': 162, 'D1': 162, 'D2': 140},
+                    '95': {'A1': 120, 'A2': 120, 'B1': 162, 'B2': 162, 'C': 196, 'D1': 196, 'D2': 170},
+                    '120': {'A1': 138, 'A2': 138, 'B1': 186, 'B2': 186, 'C': 226, 'D1': 226, 'D2': 195},
+                    '150': {'A1': 158, 'A2': 158, 'B1': 214, 'B2': 214, 'C': 260, 'D1': 260, 'D2': 225},
+                    '185': {'A1': 179, 'A2': 179, 'B1': 242, 'B2': 242, 'C': 294, 'D1': 294, 'D2': 255},
+                    '240': {'A1': 210, 'A2': 210, 'B1': 284, 'B2': 284, 'C': 345, 'D1': 345, 'D2': 299},
+                    '300': {'A1': 239, 'A2': 239, 'B1': 323, 'B2': 323, 'C': 392, 'D1': 392, 'D2': 340}
+                }
+            };
+            
+            // Get base Iz
+            let Iz_base = baseIzValues[material][crossSection.toString()][installationMethod];
+            if (isNaN(Iz_base)) {
+                Iz_base = 0; // Handle cases where combination is not typical/supported
+            }
+
+            // Temperature Correction Factor (kt) - simplified from B.52.14 for PVC/XLPE
+            const tempCorrectionFactors = {
+                '10': 1.22, '20': 1.06, '30': 1.00, '40': 0.82, '50': 0.71, '60': 0.58
+            };
+            const kt = tempCorrectionFactors[ambientTemperature.toString()] || 1.0;
+
+            // Grouping Correction Factor (kg) - simplified from B.52.17 for 3 loaded conductors, grouped
+            const groupingCorrectionFactors = {
+                '1': 1.00, '2': 0.80, '3': 0.70, '4': 0.65, '5': 0.60, '6': 0.57, '7': 0.54, '8': 0.52, '9': 0.50, '12': 0.45, '16': 0.41, '20': 0.38
+            };
+            const kg = groupingCorrectionFactors[numCircuits.toString()] || 1.0;
+
+            // Calculate final Iz
+            const Iz_calculated = Iz_base * kt * kg;
+
+            // --- Calculation of Voltage Drop ---
+            // Resistance at 20°C (Ohm/m)
+            const R_per_meter = resistivity[material] / crossSection;
+            // Total resistance of phase conductor considering operating temperature (simplified to 1.25 * 20°C resistance)
+            // This is a simplification; actual operating temperature correction would be more complex and depends on Iz.
+            const R_operating = R_per_meter * 1.25; // Approx for typical operating temperature (e.g. 70°C for PVC)
+
+            let voltageDrop;
+            if (numPhases === 1) {
+                // Single-phase voltage drop: 2 * L * I * R_operating
+                voltageDrop = 2 * cableLength * nominalCurrent * R_operating;
+            } else { // numPhases === 3
+                // Three-phase voltage drop: sqrt(3) * L * I * R_operating
+                // Assumes nominalCurrent is line current
+                voltageDrop = Math.sqrt(3) * cableLength * nominalCurrent * R_operating;
+            }
+            
+            const voltageDropPercent = (voltageDrop / voltage) * 100;
+
+
+            // --- Determine Recommended Breaker Nominal Current (In_recommended) ---
+            const standardBreakerValues = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63]; // Common nominal current values in Amperes
+            let In_recommended = 'Není doporučeno'; // Default if no suitable breaker found
+
+            // Find the largest standard breaker value that is less than or equal to Iz_calculated
+            for (let i = standardBreakerValues.length - 1; i >= 0; i--) {
+                if (standardBreakerValues[i] <= Iz_calculated) {
+                    In_recommended = standardBreakerValues[i] + ' A';
+                    break;
+                }
+            }
+
+
+            // --- Evaluation ---
+            let ZsComparison = '';
+            if (totalProtectiveLoopImpedance <= Zs_max) { // Use totalProtectiveLoopImpedance for comparison
+                ZsComparison = `<span class="pass">✅ SPLNĚNA</span>`;
+            } else {
+                ZsComparison = `<span class="fail">❌ NENÍ splněna</span>`;
+            }
+
+            let IzComparison = '';
+            if (nominalCurrent <= Iz_calculated) {
+                IzComparison = `<span class="pass">✅ SPLNĚNA</span>`;
+            } else {
+                IzComparison = `<span class="fail">❌ NENÍ splněna</span>`;
+            }
+
+            let voltageDropComparison = '';
+            if (voltageDropPercent <= maxVoltageDrop) {
+                voltageDropComparison = `<span class="pass">✅ SPLNĚNA</span>`;
+            } else {
+                voltageDropComparison = `<span class="fail">❌ NENÍ splněna</span>`;
+            }
+
+            // Overall verdict
+            let overallVerdict = '';
+            if (totalProtectiveLoopImpedance <= Zs_max && nominalCurrent <= Iz_calculated && voltageDropPercent <= maxVoltageDrop) {
+                overallVerdict = `<p class="text-green-700 font-bold text-2xl mt-6">Všechny podmínky dimenzování SPLNĚNY!</p>`;
+            } else {
+                overallVerdict = `<p class="text-red-700 font-bold text-2xl mt-6">NĚKTERÉ PODMÍNKY DIMENZOVÁNÍ NENÍ SPLNĚNY!</p>`;
+            }
+
+            // Display results
+            resultDiv.innerHTML = `
+                <div class="result-section">
+                    <p><strong>Impedance ochranné smyčky:</strong></p>
+                    <p class="text-lg mt-2">Max. povolená Zs_max: ${Zs_max.toFixed(3)} &#x2126;</p>
+                    <p class="text-lg">Odhadovaná R_kabel_smyčka: ${cableLoopImpedance.toFixed(3)} &#x2126;</p>
+                    <p class="text-lg">Impedance zdroje Zs_zdroj: ${sourceImpedance.toFixed(3)} &#x2126;</p>
+                    <p class="text-lg">Celková Zs: ${totalProtectiveLoopImpedance.toFixed(3)} &#x2126;</p>
+                    <p class="text-lg mt-2">Podmínka Zs: ${ZsComparison}</p>
+                    <p class="text-sm text-gray-500 mt-1">Dle ČSN 33 2000-4-41 ed. 2.</p>
+                </div>
+                <div class="result-section">
+                    <p><strong>Dovolený proud:</strong></p>
+                    <p class="text-lg mt-2">Vypočtený dovolený proud Iz: ${Iz_calculated.toFixed(2)} A</p>
+                    <p class="text-lg">Jmenovitý proud obvodu In: ${nominalCurrent.toFixed(2)} A</p>
+                    <p class="text-lg mt-2">Podmínka Iz (In &le; Iz): ${IzComparison}</p>
+                    <p class="text-lg mt-2"><strong>Doporučený jistič obvodu: ${In_recommended}</strong></p>
+                    <p class="text-sm text-gray-500 mt-1">Doporučená hodnota jističe je **maximální** jmenovitá hodnota, která by měla být použita k ochraně vedení před přetížením (tj. In_doporučeno &le; Iz). Dle ČSN 33 2000-5-52 ed. 2, Článek 523.</p>
+                </div>
+                <div class="result-section">
+                    <p><strong>Úbytek napětí:</strong></p>
+                    <p class="text-lg mt-2">Vypočtený úbytek napětí Delta U: ${voltageDrop.toFixed(2)} V (${voltageDropPercent.toFixed(2)} %)</p>
+                    <p class="text-lg">Max. povolený úbytek napětí: ${maxVoltageDrop} %</p>
+                    <p class="text-lg mt-2">Podmínka úbytku napětí: ${voltageDropComparison}</p>
+                    <p class="text-sm text-gray-500 mt-1">Dle ČSN 33 2000-5-52 ed. 2, Článek 525 a Příloha G.</p>
+                </div>
+                ${overallVerdict}
+            `;
+            resultDiv.style.display = 'block';
+            document.getElementById('disclaimerInfo').style.display = 'block'; // Make sure disclaimer is visible
+        });
+
+        // Initialize tripCurrent on page load and source impedance input
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTripCurrent();
+            toggleSourceImpedanceInput(); // Set initial state for source impedance input
+        });
+    </script>
+</body>
+</html>

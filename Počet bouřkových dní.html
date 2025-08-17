@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analýza rizika blesku</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Světle šedé pozadí */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Zarovnání nahoru */
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff; /* Bílé pozadí kontejneru */
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+            margin-top: 50px;
+        }
+        h1 {
+            color: #2c3e50; /* Tmavá modrá pro nadpis */
+            font-size: 2.25rem; /* Velký nadpis */
+            font-weight: 700;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #34495e; /* Tmavě šedá */
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e0; /* Světlejší šedý okraj */
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            color: #2c3e50;
+            box-sizing: border-box;
+            transition: border-color 0.2s ease-in-out;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #3b82f6; /* Modrý okraj při fokusu */
+        }
+        button {
+            width: 100%;
+            padding: 14px 20px;
+            background-color: #3b82f6; /* Modré tlačítko */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+        }
+        button:hover {
+            background-color: #2563eb; /* Tmavší modrá při najetí */
+            transform: translateY(-2px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        #result {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #ecf0f1; /* Světlejší šedé pozadí pro výsledek */
+            border-radius: 10px;
+            border: 1px dashed #bdc3c7;
+            color: #2c3e50;
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+        #result h3 {
+            color: #2c3e50;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+        #result p {
+            margin-bottom: 10px;
+        }
+        .disclaimer {
+            margin-top: 25px;
+            font-size: 0.85rem;
+            color: #7f8c8d; /* Šedý text pro disclaimer */
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Analýza rizika blesku pro vaši adresu</h1>
+
+        <label for="addressInput">Zadejte adresu (např. "Netvořice", "Praha", "Ostrava"):</label>
+        <input type="text" id="addressInput" placeholder="Název města nebo obce">
+
+        <button onclick="generateReport()">Generovat zprávu</button>
+
+        <div id="result">
+            <p>Zde se zobrazí výsledná zpráva o riziku blesku pro zadanou adresu.</p>
+        </div>
+
+        <p class="disclaimer">
+            <strong>Upozornění:</strong> Tato aplikace poskytuje pouze ilustrativní odhad na základě předdefinovaných dat pro vybrané lokality. Pro přesnou analýzu rizika a návrh ochrany před bleskem pro váš objekt se vždy obraťte na certifikovaného specialistu. Tato aplikace nemá přístup k detailním geolokačním databázím ani k oficiálním datům pro každou adresu.
+        </p>
+    </div>
+
+    <script>
+        function generateReport() {
+            const addressInput = document.getElementById('addressInput').value.trim();
+            const resultDiv = document.getElementById('result');
+            let td, ng; // Počet bouřkových dní (Td) a hustota úderů blesku (Ng)
+            let reportMessage = '';
+
+            // Převod na malá písmena pro jednodušší porovnávání
+            const normalizedAddress = addressInput.toLowerCase();
+
+            // Předdefinované hodnoty pro demonstraci
+            const locations = {
+                'netvořice': { td: 28, name: 'Netvořice' },
+                'praha': { td: 23, name: 'Praha' },
+                'brno': { td: 27, name: 'Brno' },
+                'ostrava': { td: 33, name: 'Ostrava' },
+                'liberec': { td: 26, name: 'Liberec' },
+                'plzeň': { td: 24, name: 'Plzeň' },
+                'olomouc': { td: 29, name: 'Olomouc' }
+            };
+
+            if (locations[normalizedAddress]) {
+                td = locations[normalizedAddress].td;
+                // Vzorec pro odhad Ng z Td: Ng ≈ 0,04 × Td^1.25
+                ng = (0.04 * Math.pow(td, 1.25)).toFixed(2); // Zaokrouhlení na 2 desetinná místa
+
+                reportMessage = `
+                    <h3>Zpráva o riziku blesku pro ${locations[normalizedAddress].name}</h3>
+                    <p>Pro lokalitu **${locations[normalizedAddress].name}** (orientační hodnoty):</p>
+                    <ul>
+                        <li><strong>Průměrný roční počet bouřkových dní ($T_d$):</strong> ${td} dní</li>
+                        <li><strong>Hustota úderů blesku do země ($N_g$):</strong> ${ng} úderů na km² za rok</li>
+                    </ul>
+                    <p>Tyto hodnoty naznačují statistický průměr bleskové aktivity v dané oblasti. Mějte na paměti, že místní mikroklima a specifické podmínky objektu mohou ovlivnit skutečné riziko.</p>
+                `;
+            } else {
+                reportMessage = `
+                    <h3>Informace o riziku blesku</h3>
+                    <p>Pro zadanou adresu "<strong>${addressInput}</strong>" nemáme v naší ilustrativní databázi předdefinované hodnoty.</p>
+                    <p>Pro získání přesných údajů o hustotě úderů blesku ($N_g$) a průměrném počtu bouřkových dní ($T_d$) pro konkrétní lokalitu je nezbytné nahlédnout do:</p>
+                    <ul>
+                        <li><strong>Oficiálních klimatologických dat Českého hydrometeorologického ústavu (ČHMÚ)</strong>.</li>
+                        <li><strong>Technických norem (např. ČSN EN 62305 – Ochrana před bleskem)</strong>, které obsahují izokeraunické mapy a metodiky pro výpočet rizika.</li>
+                        <li>Případně kontaktovat **specializované firmy** zabývající se ochranou před bleskem, které provádějí detailní analýzy.</li>
+                    </ul>
+                    <p>Hodnoty se obvykle pohybují v rozmezí 20-40 bouřkových dní ročně a 1,5-4 úderů blesku na km² za rok v závislosti na regionu ČR.</p>
+                `;
+            }
+
+            resultDiv.innerHTML = reportMessage;
+        }
+    </script>
+</body>
+</html>

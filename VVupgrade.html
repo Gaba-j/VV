@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VV Protokol Generátor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/html-docx-js/dist/html-docx.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .wizard-step {
+            border-left: 3px solid #3b82f6;
+            padding-left: 0.75rem;
+            color: #3b82f6;
+            font-weight: 600;
+        }
+        .wizard-step-inactive {
+            border-left: 3px solid #d1d5db;
+            padding-left: 0.75rem;
+            color: #6b7280;
+            font-weight: 400;
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <!-- Main Application Container -->
+    <div id="app" class="container mx-auto p-4 md:p-8 max-w-7xl">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-8 pb-4 border-b">
+            <h1 class="text-3xl font-bold text-gray-700">VV Protokol Generátor</h1>
+        </header>
+
+        <!-- Dynamic Content Area -->
+        <main id="content-area">
+            <!-- Content will be rendered here by JavaScript -->
+        </main>
+
+    </div>
+
+    <!-- Templates for different pages -->
+    <template id="dashboard-template">
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-semibold">Moje protokoly</h2>
+                <button onclick="app.createNewProtocol()" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 transition duration-200 shadow-sm">
+                    + Vytvořit nový protokol
+                </button>
+            </div>
+            <div id="protocols-list" class="overflow-x-auto">
+                <!-- Protocol list will be rendered here -->
+            </div>
+        </div>
+    </template>
+
+    <template id="wizard-template">
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <div class="flex flex-col md:flex-row gap-8">
+                <!-- Wizard Steps Navigation -->
+                <div class="w-full md:w-1/4">
+                    <nav id="wizard-nav" class="space-y-4">
+                        <!-- Navigation steps will be rendered here -->
+                    </nav>
+                </div>
+                <!-- Wizard Content -->
+                <div id="wizard-content" class="w-full md:w-3/4">
+                    <!-- Wizard step content will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </template>
+    
+    <script>
+        // =================================================================
+        // DATA STRUCTURES
+        // =================================================================
+        const vvData = {
+            influences: {
+                AA: { name: "Teplota okolí", classes: [
+                    { code: "AA4", desc: "-5°C až +40°C", normal: true }, { code: "AA5", desc: "+5°C až +40°C", normal: true }, { code: "AA6", desc: "+5°C až +60°C", ticr: true }, { code: "AA7", desc: "-25°C až +55°C" }, { code: "AA8", desc: "-50°C až +40°C" },
+                ]},
+                AB: { name: "Vlhkost a atmos. podmínky", classes: [
+                    { code: "AB4", desc: "Vlhkost: 5%-95% RH", normal: true }, { code: "AB5", desc: "Vlhkost: 5%-85% RH", normal: true }, { code: "AB8", desc: "Vlhkost: 10%-100% RH" },
+                ]},
+                AC: { name: "Nadmořská výška", classes: [ { code: "AC1", desc: "≤ 2000 m", normal: true } ]},
+                AD: { name: "Výskyt vody", classes: [
+                    { code: "AD1", desc: "Zanedbatelná", normal: true }, { code: "AD2", desc: "Padající kapky", recommendation: "Doporučené krytí: minimálně IPX1" }, { code: "AD3", desc: "Vodní tříšť", recommendation: "Doporučené krytí: minimálně IPX3" }, { code: "AD4", desc: "Stříkající voda", recommendation: "Doporučené krytí: minimálně IPX4" }, { code: "AD5", desc: "Tryskající voda", ticr: true, recommendation: "Doporučené krytí: minimálně IPX5" }, { code: "AD6", desc: "Vlnobití", ticr: true, recommendation: "Doporučené krytí: minimálně IPX6" }, { code: "AD7", desc: "Dočasné ponoření", ticr: true, recommendation: "Doporučené krytí: minimálně IPX7" }, { code: "AD8", desc: "Trvalé ponoření", ticr: true, recommendation: "Doporučené krytí: minimálně IPX8" },
+                ]},
+                AE: { name: "Cizí pevná tělesa", classes: [ { code: "AE1", desc: "Zanedbatelná", normal: true } ]},
+                AF: { name: "Koroze/znečištění", classes: [
+                    { code: "AF1", desc: "Zanedbatelná", normal: true }, { code: "AF2", desc: "Atmosferické" }, { code: "AF3", desc: "Občasné/příležitostné" }, { code: "AF4", desc: "Trvalé", ticr: true }
+                ]},
+                AG: { name: "Ráz", classes: [ { code: "AG1", desc: "Mírný", normal: true }, { code: "AG2", desc: "Střední", recommendation: "Doporučení: Zařízení musí mít odpovídající mechanickou odolnost (IK kód)." } ]},
+                AH: { name: "Vibrace", classes: [ { code: "AH1", desc: "Mírné", normal: true }, { code: "AH2", desc: "Střední", recommendation: "Doporučení: Použít zařízení odolné proti vibracím, zajistit spoje." } ]},
+                AJ: { name: "Ostatní mechanická namáhání", classes: [ { code: "AJ1", desc: "Zanedbatelné", normal: true } ]},
+                AK: { name: "Rostlinstvo/plísně", classes: [ { code: "AK1", desc: "Bez nebezpečí", normal: true } ]},
+                AL: { name: "Živočichové", classes: [ { code: "AL1", desc: "Bez nebezpečí", normal: true } ]},
+                AM: { name: "Elektromagnetická, elektrostatická působení", classes: [ { code: "AM1-1", desc: "Kontrolovaná úroveň", normal: true } ]},
+                AN: { name: "Sluneční záření", classes: [ { code: "AN1", desc: "Nízká", normal: true }, { code: "AN2", desc: "Střední", recommendation: "Doporučení: Použít materiály s UV stabilitou nebo zajistit stínění." } ]},
+                AP: { name: "Seizmické účinky", classes: [ { code: "AP1", desc: "Normální (≤30 Gal)", normal: true } ]},
+                AQ: { name: "Blesková úroveň", classes: [ { code: "AQ1", desc: "Zanedbatelná (Ng≤2, Nk≤25)", normal: true } ]},
+                AR: { name: "Pohyb vzduchu", classes: [ { code: "AR1", desc: "Pomalý (≤1 m/s)", normal: true }, { code: "AR3", desc: "Silný (>5-10 m/s)" } ]},
+                AS: { name: "Vítr", classes: [ { code: "AS1", desc: "Malý (≤20 m/s)", normal: true }, { code: "AS2", desc: "Střední (>20-30 m/s)" } ]},
+                BA: { name: "Způsobilost osob", classes: [
+                    { code: "BA1", desc: "Běžná (laici)", normal: true }, { code: "BA4", desc: "Poučené osoby" }, { code: "BA5", desc: "Znalé osoby" },
+                ]},
+                BC: { name: "Styk s potenciálem země", classes: [
+                    { code: "BC1", desc: "Žádný", normal: true }, { code: "BC2", desc: "Výjimečný", normal: true }, { code: "BC3", desc: "Častý" },
+                ]},
+                BD: { name: "Možnost evakuace", classes: [
+                    { code: "BD1", desc: "Malá hustota/snadný únik", normal: true }, { code: "BD2", desc: "Malá hustota/obtížný únik" },
+                ]},
+                BE: { name: "Povaha látek", classes: [
+                    { code: "BE1", desc: "Bez významného nebezpečí", normal: true }, { code: "BE2", desc: "Nebezpečí požáru (obecné)" }, { code: "BE3", desc: "Nebezpečí výbuchu", ticr: true },
+                ]},
+                CA: { name: "Stavební materiál", classes: [
+                    { code: "CA1", desc: "Nehořlavé", normal: true }, { code: "CA2", desc: "Hořlavé" },
+                ]},
+                CB: { name: "Provedení budovy", classes: [ { code: "CB1", desc: "Zanedbatelné nebezpečí", normal: true } ]},
+            },
+            measures: {
+                BC3: "<b>Dotyk s potenciálem země (BC3):</b> V případě častého a trvalého nebezpečí dotyku osob s potenciálem země je nutné provozovatelem zabezpečit, aby v případě provozu nemohlo dojít k situaci, že se osoby dostanou mezi dva různé potenciály, to znamená, že všechny vodivé (neživé) konstrukce musí být navzájem pospojovány (doplňkové a hlavní ochranné pospojování).",
+                BA4: "<b>Osoby poučené (BA4):</b> Osoby poučené pracující samostatně, popřípadě pod dohledem či dozorem osob znalých dle NV 194/2022 Sb. Jedná se o práci v elektrotechnických pracovních prostorech.",
+                BA5: "<b>Osoby znalé (BA5):</b> Prostory jsou přístupné pouze osobám znalým. Musí být zabezpečeny před vstupem nepovolaných osob a provozovatel zajistí vypracování pracovně provozního řádu.",
+                AD_group: "<b>Výskyt vody (AD2-AD8):</b> Elektrické zařízení musí odolávat působení vody, jíž je vystaveno. Stupeň ochrany krytem musí odpovídat třídě vnějšího vlivu (např. AD3 - IPX3, AD4 - IPX4, AD5 - IPX5). Umisťování hlavních rozváděčů v prostředí AD je zakázáno.",
+                AN2: "<b>Sluneční záření (AN2):</b> Je nutné použít vhodná opatření proti slunečnímu a ultrafialovému záření (materiály odolné proti UV, stínění, speciální nátěry).",
+                CA2: "<b>Hořlavé stavební materiály (CA2):</b> Pro elektrická zařízení umístěná na hořlavých podkladech a v nich platí ČSN 33 2312 a ČSN 33 2000-4-482. Je nutné zajistit, aby podstatné oteplení nebo jiskra v elektrickém zařízení nemohly způsobit požár.",
+                BE2: "<b>Nebezpečí požáru (BE2):</b> Zařízení musí být vyrobeno z materiálu, který zpomaluje šíření plamene. Provedou se takové úpravy, že podstatné oteplení nebo jiskra v elektrickém zařízení nemohly způsobit požár.",
+                AG2_AH2: "<b>Mechanické namáhání (AG2, AH2):</b> Elektrická zařízení musí mít konstrukci dostatečně odolnou proti vyskytujícím se rázům a vibracím. Všechny šroubové spoje musí být zajištěny proti samovolnému uvolnění.",
+                AR_AS_group: "<b>Pohyb vzduchu a vítr (AR3, AS2):</b> Je nutné provést opatření proti poškození vedení vlivem větru a pohybu vzduchu (posuzovat ve spojení s vibracemi a mechanickým namáháním)."
+            },
+            documentationOptions: [
+                "Stavební dokumentace", "Dokumentace elektro", "Obhlídka objektu", "Původní protokol VV", "Technické listy umístěných zařízení"
+            ],
+            standardsOptions: [
+                "ČSN 33 2000-5-51 ed.3", "TNI 33 2000-5-51", "Vyhláška č. 114/2023 Sb.", "Nařízení vlády č. 190/2022 Sb.", "Zákon č. 250/2021 Sb.", "ČSN 33 1500"
+            ],
+            wiringOptions: [
+                "A1: Izolované vodiče v trubce v tepelně izolační stěně", "A2: Vícežilový kabel v trubce v tepelně izolační stěně", "B1: Izolované vodiče v trubce na dřevěné/zděné stěně", "B2: Vícežilový kabel v trubce na dřevěné/zděné stěně", "C: Jednožilový nebo vícežilový kabel na dřevěném povrchu", "D1: Kabel v trubce v zemi", "D2: Kabel v kabelovém chrániči v zemi", "E: Vícežilový kabel ve volném vzduchu", "F: Jednožilové kabely, dotýkající se, ve volném vzduchu", "G: Jednožilové kabely, s mezerou, ve volném vzduchu", "Uložení v instalačním kanálu", "Uložení na kabelových lávkách nebo roštech"
+            ],
+            revisionOptions: [
+                { name: "Prostory s prostředím základní, normální", period: "5 let" },
+                { name: "Prostory s prostředím venkovní, pod přístřeškem", period: "4 roky" },
+                { name: "Prostory s prostředím studené, horké, vlhké, se zvýšenou korozní agresivitou, prašné s prachem nehořlavým, s biologickými škůdci", period: "3 roky" },
+                { name: "Prostory s prostředím s otřesy, pasivní s nebezpečím požáru/výbuchu", period: "2 roky" },
+                { name: "Prostory s prostředím mokré, s extrémní korozní agresivitou", period: "1 rok" },
+                { name: "Prostory určené ke shromažďování více než 250 osob", period: "2 roky" },
+                { name: "Zděné obytné a kancelářské budovy", period: "5 let" },
+                { name: "Rekreační střediska, školy, mateřské školy, jesle, hotely", period: "3 roky" },
+                { name: "Objekty z hořlavých hmot (C2, C3)", period: "2 roky" },
+                { name: "Pojízdné a převozné prostředky", period: "1 rok" },
+                { name: "Prozatímní zařízení staveniště", period: "0,5 roku" },
+                { name: "Prostory s vanou, sprchou, umývací prostory (701)", period: "3 roky" },
+                { name: "Prostory plaveckých bazénů a fontán (702)", period: "1 rok" },
+                { name: "Ochrana před bleskem (LPS) - objekty s nebezpečím požáru/výbuchu, hořlavé hmoty", period: "2 roky" },
+                { name: "Ochrana před bleskem (LPS) - ostatní", period: "5 let" }
+            ],
+            ticrText: "V souladu s Nařízením vlády č. 190/2022 Sb. a zákonem č. 250/2021 Sb. je pro vyhrazená elektrická zařízení I. třídy vyžadováno Osvědčení vydané Technickou inspekcí České republiky (TIČR). Do této kategorie spadají zejména zařízení v prostorách s extrémně vysokými teplotami (nad +55 °C), s výskytem tryskající vody a možností ponoření (AD5-AD8), s trvalým výskytem korozivních a znečišťujících látek (AF4) a v prostorách s nebezpečím požáru hořlavých kapalin nebo výbuchu (BE2N3, BE3). Pokud se v objektu nachází takovéto zařízení, je provozovatel povinen zajistit jeho posouzení a certifikaci pověřenou osobou TIČR."
+        };
+
+        // =================================================================
+        // APPLICATION LOGIC
+        // =================================================================
+        const app = {
+            state: {
+                currentPage: 'dashboard', wizardStep: 1, protocols: [], currentProtocol: null, activeSpaceIndex: -1,
+            },
+
+            init() { this.loadProtocols(); this.render(); },
+
+            loadProtocols() { this.state.protocols = JSON.parse(localStorage.getItem('vvProtocols') || '[]'); },
+            saveProtocols() { localStorage.setItem('vvProtocols', JSON.stringify(this.state.protocols)); },
+
+            render() {
+                const contentArea = document.getElementById('content-area');
+                contentArea.innerHTML = '';
+                if (this.state.currentPage === 'dashboard') {
+                    const template = document.getElementById('dashboard-template');
+                    contentArea.appendChild(template.content.cloneNode(true));
+                    this.renderDashboard();
+                } else if (this.state.currentPage === 'wizard') {
+                    const template = document.getElementById('wizard-template');
+                    contentArea.appendChild(template.content.cloneNode(true));
+                    this.renderWizard();
+                }
+            },
+
+            renderDashboard() {
+                const listEl = document.getElementById('protocols-list');
+                if (this.state.protocols.length === 0) {
+                    listEl.innerHTML = `<p class="text-gray-500 text-center py-8">Zatím jste nevytvořili žádný protokol.</p>`;
+                    return;
+                }
+                listEl.innerHTML = `
+                    <table class="min-w-full bg-white">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left py-3 px-4 font-semibold text-sm">Název objektu</th>
+                                <th class="text-left py-3 px-4 font-semibold text-sm">Číslo protokolu</th>
+                                <th class="text-left py-3 px-4 font-semibold text-sm">Datum</th>
+                                <th class="text-left py-3 px-4 font-semibold text-sm">Akce</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-700">
+                            ${this.state.protocols.map((p, index) => `
+                                <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4">${p.objectName}</td><td class="py-3 px-4">${p.protocolId}</td><td class="py-3 px-4">${p.date}</td>
+                                    <td class="py-3 px-4">
+                                        <button onclick="app.editProtocol(${index})" class="text-blue-600 hover:text-blue-800 mr-2" title="Upravit">✏️</button>
+                                        <button onclick="app.duplicateProtocol(${index})" class="text-green-600 hover:text-green-800 mr-2" title="Duplikovat">📄</button>
+                                        <button onclick="app.deleteProtocol(${index})" class="text-red-600 hover:text-red-800" title="Smazat">🗑️</button>
+                                    </td>
+                                </tr>`).join('')}
+                        </tbody>
+                    </table>`;
+            },
+
+            renderWizard() {
+                this.renderWizardNav();
+                this.renderWizardContent();
+            },
+
+            renderWizardNav() {
+                const navEl = document.getElementById('wizard-nav');
+                const steps = [
+                    { num: 1, title: 'Základní údaje' }, { num: 2, title: 'Prostory a vlivy' }, { num: 3, title: 'Technická opatření' }, { num: 4, title: 'Náhled a Export' }
+                ];
+                navEl.innerHTML = steps.map(step => `<div class="${this.state.wizardStep === step.num ? 'wizard-step' : 'wizard-step-inactive'}"><p class="text-sm">Krok ${step.num}</p><p>${step.title}</p></div>`).join('');
+            },
+
+            renderWizardContent() {
+                const contentEl = document.getElementById('wizard-content');
+                switch(this.state.wizardStep) {
+                    case 1: contentEl.innerHTML = this.getStep1HTML(); this.attachStep1Listeners(); break;
+                    case 2: contentEl.innerHTML = this.getStep2HTML(); this.renderInfluencesTable(); break;
+                    case 3: contentEl.innerHTML = this.getStep3HTML(); break;
+                    case 4: contentEl.innerHTML = this.getStep4HTML(); this.renderPreview(); break;
+                }
+            },
+            
+            getStep1HTML() {
+                const p = this.state.currentProtocol;
+                const renderChecklist = (title, options, dataKey) => {
+                    let html = `<h4 class="font-medium mb-2">${title}</h4><div class="space-y-2">`;
+                    options.forEach(option => {
+                        const optionName = typeof option === 'object' ? option.name : option;
+                        const item = p[dataKey].find(d => d.name === optionName) || { name: optionName, checked: false, note: '' };
+                        const period = typeof option === 'object' ? ` (${option.period})` : '';
+                        html += `
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" data-key="${dataKey}" data-name="${optionName}" ${item.checked ? 'checked' : ''} class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <label class="flex-grow text-sm">${optionName}${period}</label>
+                                <input type="text" placeholder="Poznámka..." value="${item.note}" class="w-1/2 rounded-md border-gray-300 shadow-sm text-sm ${item.checked ? '' : 'hidden'}">
+                            </div>`;
+                    });
+                    const customItem = p[dataKey].find(d => !options.some(opt => (typeof opt === 'object' ? opt.name : opt) === d.name)) || { name: '', checked: false, note: '' };
+                    html += `
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" data-key="${dataKey}" data-name="custom" ${customItem.checked ? 'checked' : ''} class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <input type="text" placeholder="Jiný..." value="${customItem.name}" class="flex-grow rounded-md border-gray-300 shadow-sm text-sm">
+                            <input type="text" placeholder="Poznámka..." value="${customItem.note}" class="w-1/2 rounded-md border-gray-300 shadow-sm text-sm ${customItem.checked ? '' : 'hidden'}">
+                        </div></div>`;
+                    return html;
+                };
+
+                return `
+                    <h3 class="text-xl font-semibold mb-6">Krok 1: Základní údaje o projektu</h3>
+                    <form id="step1-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label class="block text-sm font-medium">Název objektu</label><input type="text" id="objectName" value="${p.objectName}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                            <div><label class="block text-sm font-medium">Adresa</label><input type="text" id="objectAddress" value="${p.objectAddress}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                            <div><label class="block text-sm font-medium">Zadavatel</label><input type="text" id="client" value="${p.client}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                            <div><label class="block text-sm font-medium">Vypracoval</label><input type="text" id="author" value="${p.author}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                            <div><label class="block text-sm font-medium">Ev. číslo protokolu</label><input type="text" id="protocolId" value="${p.protocolId}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                            <div><label class="block text-sm font-medium">Datum vypracování</label><input type="date" id="date" value="${p.date}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></div>
+                        </div>
+                        <div>
+                            <h4 class="font-medium mb-2">Složení komise</h4>
+                            <div id="commission-members" class="space-y-2">
+                                ${p.commission.map((m, i) => `
+                                    <div class="flex gap-2 items-center">
+                                        <input type="text" placeholder="Jméno" value="${m.name}" onchange="app.updateCommissionMember(${i}, 'name', this.value)" class="flex-grow rounded-md border-gray-300 shadow-sm">
+                                        <input type="text" placeholder="Funkce" value="${m.role}" onchange="app.updateCommissionMember(${i}, 'role', this.value)" class="flex-grow rounded-md border-gray-300 shadow-sm">
+                                        <button type="button" onclick="app.removeCommissionMember(${i})" class="text-red-500 p-1">✖</button>
+                                    </div>`).join('')}
+                            </div>
+                            <button type="button" onclick="app.addCommissionMember()" class="mt-2 text-sm text-blue-600 hover:underline">+ Přidat člena</button>
+                        </div>
+                        <div id="documentation-section">${renderChecklist('Podkladová dokumentace', vvData.documentationOptions, 'documentation')}</div>
+                        <div id="standards-section">${renderChecklist('Použité technické předpisy a normy', vvData.standardsOptions, 'standards')}</div>
+                        <div id="wiring-section">${renderChecklist('Použité typy vedení a způsobů uložení', vvData.wiringOptions, 'wiring')}</div>
+                        <div id="revisions-section">${renderChecklist('Stanovení termínů pravidelných revizí (dle ČSN 33 1500)', vvData.revisionOptions, 'revisions')}</div>
+                        <div class="text-right pt-4">
+                            <button type="button" onclick="app.saveStep1()" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 transition">Pokračovat na prostory →</button>
+                        </div>
+                    </form>
+                `;
+            },
+
+            getStep2HTML() {
+                const spaces = this.state.currentProtocol.spaces;
+                return `
+                    <h3 class="text-xl font-semibold mb-6">Krok 2: Prostory a vlivy</h3>
+                    <div class="flex flex-col md:flex-row gap-6">
+                        <div class="w-full md:w-1/3 border-r pr-6">
+                            <h4 class="font-medium mb-2">Prostory v objektu</h4>
+                            <div id="spaces-list" class="space-y-2 mb-4">
+                                ${spaces.map((s, i) => `
+                                    <div onclick="app.selectSpace(${i})" class="p-2 rounded-md cursor-pointer ${this.state.activeSpaceIndex === i ? 'bg-blue-100' : 'hover:bg-gray-100'}">
+                                        <div class="flex justify-between items-center">
+                                            <span class="font-medium">${s.name}</span>
+                                            <div>
+                                                <span class="text-xs font-semibold px-2 py-1 rounded-full ${this.isSpaceAbnormal(s) ? 'bg-red-200 text-red-800' : 'bg-green-200 text-green-800'}">
+                                                    ${this.isSpaceAbnormal(s) ? 'ABNORMÁLNÍ' : 'NORMÁLNÍ'}
+                                                </span>
+                                                <button onclick="event.stopPropagation(); app.showEditSpaceForm(${i})" class="text-blue-500 hover:text-blue-700 ml-2">✏️</button>
+                                                <button onclick="event.stopPropagation(); app.deleteSpace(${i})" class="text-red-500 hover:text-red-700 ml-2">❌</button>
+                                            </div>
+                                        </div>
+                                        <p class="text-sm text-gray-500">${s.description}</p>
+                                    </div>`).join('')}
+                                ${spaces.length === 0 ? '<p class="text-sm text-gray-500">Zatím žádné prostory.</p>' : ''}
+                            </div>
+                            <div id="add-space-form-container"></div>
+                            <button onclick="app.showAddSpaceForm()" class="w-full text-sm bg-gray-200 py-2 rounded-md hover:bg-gray-300">+ Přidat prostor</button>
+                        </div>
+                        <div class="w-full md:w-2/3">
+                            <div id="influences-table-container"></div>
+                        </div>
+                    </div>
+                     <div class="flex justify-between pt-6 mt-6 border-t">
+                        <button type="button" onclick="app.goToStep(1)" class="bg-gray-200 text-gray-800 font-semibold px-6 py-2 rounded-lg hover:bg-gray-300 transition">← Zpět</button>
+                        <button type="button" onclick="app.goToStep(3)" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 transition">Pokračovat na opatření →</button>
+                    </div>
+                `;
+            },
+            
+            getStep3HTML() {
+                const { measures } = this.generateMeasuresAndRevisions();
+                return `
+                    <h3 class="text-xl font-semibold mb-6">Krok 3: Technická opatření</h3>
+                    <div class="space-y-6">
+                        <div>
+                            <h4 class="font-medium mb-2">Automaticky generovaná technická opatření</h4>
+                            <div class="p-4 bg-gray-50 rounded-md border space-y-3 text-sm">
+                                ${measures.length > 0 ? measures.map(m => `<p>${m}</p>`).join('') : '<p>Pro zadané vlivy nejsou vyžadována žádná specifická doplňková opatření.</p>'}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between pt-6 mt-6 border-t">
+                        <button type="button" onclick="app.goToStep(2)" class="bg-gray-200 text-gray-800 font-semibold px-6 py-2 rounded-lg hover:bg-gray-300 transition">← Zpět</button>
+                        <button type="button" onclick="app.goToStep(4)" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 transition">Pokračovat na náhled →</button>
+                    </div>
+                `;
+            },
+
+            getStep4HTML() {
+                 return `
+                    <h3 class="text-xl font-semibold mb-6">Krok 4: Náhled a Export</h3>
+                    <div class="flex justify-center gap-4 mb-6">
+                        <button onclick="app.generateDocx()" class="bg-blue-500 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-600 transition">📥 Stáhnout pro Word (.docx)</button>
+                    </div>
+                    <div id="pdf-preview-container" class="bg-white shadow-lg" style="width: 210mm; min-height: 297mm; margin: auto;"></div>
+                     <div class="flex justify-between pt-6 mt-6 border-t">
+                        <button type="button" onclick="app.goToStep(3)" class="bg-gray-200 text-gray-800 font-semibold px-6 py-2 rounded-lg hover:bg-gray-300 transition">← Zpět</button>
+                        <button type="button" onclick="app.saveAndExit()" class="bg-gray-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-gray-700 transition">Uložit a zavřít</button>
+                    </div>
+                `;
+            },
+
+            // --- EVENT HANDLERS & ACTIONS ---
+            createNewProtocol() {
+                const today = new Date().toISOString().split('T')[0];
+                this.state.currentProtocol = {
+                    id: Date.now(),
+                    objectName: '', objectAddress: '', client: '', author: 'Jiří Gabriel',
+                    protocolId: `PROTOKOL-${Date.now()}`, date: today,
+                    commission: [{ name: '', role: 'Předseda komise' }],
+                    documentation: [], standards: [], wiring: [], revisions: [],
+                    spaces: []
+                };
+                this.state.wizardStep = 1;
+                this.state.currentPage = 'wizard';
+                this.state.activeSpaceIndex = -1;
+                this.render();
+            },
+
+            editProtocol(index) {
+                this.state.currentProtocol = JSON.parse(JSON.stringify(this.state.protocols[index]));
+                if (!this.state.currentProtocol.standards) this.state.currentProtocol.standards = [];
+                if (!this.state.currentProtocol.wiring) this.state.currentProtocol.wiring = [];
+                if (!this.state.currentProtocol.revisions) this.state.currentProtocol.revisions = [];
+                this.state.wizardStep = 1;
+                this.state.currentPage = 'wizard';
+                this.state.activeSpaceIndex = -1;
+                this.render();
+            },
+            
+            duplicateProtocol(index) {
+                let newProtocol = JSON.parse(JSON.stringify(this.state.protocols[index]));
+                newProtocol.id = Date.now();
+                newProtocol.protocolId = `KOPIE-${newProtocol.protocolId}`;
+                this.state.protocols.push(newProtocol);
+                this.saveProtocols();
+                this.render();
+            },
+
+            deleteProtocol(index) {
+                if (confirm('Opravdu chcete smazat tento protokol?')) {
+                    this.state.protocols.splice(index, 1);
+                    this.saveProtocols();
+                    this.render();
+                }
+            },
+            
+            attachStep1Listeners() {
+                document.querySelectorAll('#step1-form input[type="checkbox"]').forEach(cb => {
+                    cb.addEventListener('change', (e) => {
+                        const noteField = e.target.parentElement.querySelector('input[placeholder="Poznámka..."]');
+                        if (noteField) {
+                           noteField.classList.toggle('hidden', !e.target.checked);
+                        }
+                    });
+                });
+            },
+
+            saveStep1() {
+                const p = this.state.currentProtocol;
+                p.objectName = document.getElementById('objectName').value;
+                p.objectAddress = document.getElementById('objectAddress').value;
+                p.client = document.getElementById('client').value;
+                p.author = document.getElementById('author').value;
+                p.protocolId = document.getElementById('protocolId').value;
+                p.date = document.getElementById('date').value;
+                
+                const saveChecklist = (options, dataKey) => {
+                    const data = [];
+                    const section = document.getElementById(`${dataKey}-section`);
+                    section.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                        if (checkbox.checked) {
+                            const isCustom = checkbox.dataset.name === 'custom';
+                            const optionName = isCustom ? checkbox.parentElement.querySelector('input[placeholder="Jiný..."]').value : checkbox.dataset.name;
+                            const note = checkbox.parentElement.querySelector('input[placeholder="Poznámka..."]').value;
+                            if (optionName) {
+                                data.push({ name: optionName, checked: true, note });
+                            }
+                        }
+                    });
+                    p[dataKey] = data;
+                };
+
+                saveChecklist(vvData.documentationOptions, 'documentation');
+                saveChecklist(vvData.standardsOptions, 'standards');
+                saveChecklist(vvData.wiringOptions, 'wiring');
+                saveChecklist(vvData.revisionOptions, 'revisions');
+                this.goToStep(2);
+            },
+
+            goToStep(step) {
+                this.state.wizardStep = step;
+                this.render();
+            },
+            
+            saveAndExit() {
+                const existingIndex = this.state.protocols.findIndex(p => p.id === this.state.currentProtocol.id);
+                if (existingIndex > -1) {
+                    this.state.protocols[existingIndex] = this.state.currentProtocol;
+                } else {
+                    this.state.protocols.push(this.state.currentProtocol);
+                }
+                this.saveProtocols();
+                this.state.currentPage = 'dashboard';
+                this.state.currentProtocol = null;
+                this.render();
+            },
+
+            addCommissionMember() {
+                this.state.currentProtocol.commission.push({ name: '', role: '' });
+                this.renderWizardContent();
+            },
+            
+            removeCommissionMember(index) {
+                this.state.currentProtocol.commission.splice(index, 1);
+                this.renderWizardContent();
+            },
+
+            updateCommissionMember(index, key, value) {
+                this.state.currentProtocol.commission[index][key] = value;
+            },
+            
+            showAddSpaceForm() {
+                const container = document.getElementById('add-space-form-container');
+                container.innerHTML = `
+                    <div class="p-2 my-2 border rounded-md bg-gray-50">
+                        <input type="text" id="new-space-name" placeholder="Název nového prostoru" class="w-full mb-2 rounded-md border-gray-300 text-sm">
+                        <input type="text" id="new-space-desc" placeholder="Stručná charakteristika" class="w-full mb-2 rounded-md border-gray-300 text-sm">
+                        <div class="flex gap-2">
+                            <button onclick="app.addSpace()" class="w-full text-sm bg-blue-500 text-white py-1 rounded-md hover:bg-blue-600">Uložit</button>
+                            <button onclick="app.hideAddSpaceForm()" class="w-full text-sm bg-gray-300 py-1 rounded-md hover:bg-gray-400">Zrušit</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('new-space-name').focus();
+            },
+
+            hideAddSpaceForm() {
+                 document.getElementById('add-space-form-container').innerHTML = '';
+            },
+
+            addSpace() {
+                const nameInput = document.getElementById('new-space-name');
+                const descInput = document.getElementById('new-space-desc');
+                if (nameInput && nameInput.value) {
+                    this.state.currentProtocol.spaces.push({
+                        name: nameInput.value,
+                        description: descInput.value || '',
+                        influences: {}
+                    });
+                    this.state.activeSpaceIndex = this.state.currentProtocol.spaces.length - 1;
+                    this.renderWizard();
+                }
+            },
+            
+            showEditSpaceForm(index) {
+                const space = this.state.currentProtocol.spaces[index];
+                const container = document.getElementById('add-space-form-container');
+                container.innerHTML = `
+                    <div class="p-2 my-2 border rounded-md bg-gray-50">
+                        <input type="text" id="edit-space-name" value="${space.name}" class="w-full mb-2 rounded-md border-gray-300 text-sm">
+                        <input type="text" id="edit-space-desc" value="${space.description}" class="w-full mb-2 rounded-md border-gray-300 text-sm">
+                        <div class="flex gap-2">
+                            <button onclick="app.updateSpace(${index})" class="w-full text-sm bg-blue-500 text-white py-1 rounded-md hover:bg-blue-600">Uložit změny</button>
+                            <button onclick="app.hideAddSpaceForm()" class="w-full text-sm bg-gray-300 py-1 rounded-md hover:bg-gray-400">Zrušit</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('edit-space-name').focus();
+            },
+
+            updateSpace(index) {
+                const nameInput = document.getElementById('edit-space-name');
+                const descInput = document.getElementById('edit-space-desc');
+                if (nameInput && nameInput.value) {
+                    this.state.currentProtocol.spaces[index].name = nameInput.value;
+                    this.state.currentProtocol.spaces[index].description = descInput.value || '';
+                    this.renderWizard();
+                }
+            },
+
+            deleteSpace(index) {
+                this.state.currentProtocol.spaces.splice(index, 1);
+                if (this.state.activeSpaceIndex === index) {
+                    this.state.activeSpaceIndex = -1;
+                } else if (this.state.activeSpaceIndex > index) {
+                    this.state.activeSpaceIndex--;
+                }
+                this.renderWizard();
+            },
+            
+            selectSpace(index) {
+                this.state.activeSpaceIndex = index;
+                this.renderWizard();
+            },
+
+            renderInfluencesTable() {
+                const container = document.getElementById('influences-table-container');
+                if (this.state.activeSpaceIndex === -1) {
+                    container.innerHTML = '<p class="text-gray-500">Vyberte nebo vytvořte prostor pro určení vlivů.</p>';
+                    return;
+                }
+                const space = this.state.currentProtocol.spaces[this.state.activeSpaceIndex];
+                const isNormal = !this.isSpaceAbnormal(space);
+                
+                let tableHTML = `
+                    <div class="flex justify-between items-center">
+                        <h4 class="font-medium mb-1">Určení vlivů pro: ${space.name}</h4>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="is-normal-checkbox" ${isNormal ? 'checked' : ''} onchange="app.setSpaceAsNormal(this.checked)" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <label for="is-normal-checkbox" class="ml-2 text-sm font-medium">Prostor je normální</label>
+                        </div>
+                    </div>
+                    <input type="text" placeholder="Stručná charakteristika prostoru..." value="${space.description}" onchange="app.updateSpaceDescription(this.value)" class="w-full text-sm my-2 rounded-md border-gray-300 shadow-sm">
+                    <div class="overflow-y-auto max-h-[60vh]">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-100 sticky top-0">
+                            <tr>
+                                <th class="text-left p-2 font-semibold">Kód</th>
+                                <th class="text-left p-2 font-semibold">Popis vlivu</th>
+                                <th class="text-left p-2 font-semibold">Třída</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                for (const [code, data] of Object.entries(vvData.influences)) {
+                    const selectedValue = space.influences[code] || data.classes.find(c => c.normal)?.code || data.classes[0].code;
+                    tableHTML += `
+                        <tr class="border-b">
+                            <td class="p-2 font-mono">${code}</td>
+                            <td class="p-2">${data.name}</td>
+                            <td class="p-2">
+                                <select onchange="app.updateInfluence('${code}', this.value)" class="w-full rounded-md border-gray-300 shadow-sm">
+                                    ${data.classes.map(c => `<option value="${c.code}" ${c.code === selectedValue ? 'selected' : ''}>${c.code} - ${c.desc}</option>`).join('')}
+                                </select>
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                tableHTML += `</tbody></table></div>`;
+                container.innerHTML = tableHTML;
+            },
+            
+            updateSpaceDescription(desc) {
+                if (this.state.activeSpaceIndex > -1) {
+                    this.state.currentProtocol.spaces[this.state.activeSpaceIndex].description = desc;
+                }
+            },
+
+            updateInfluence(influenceCode, classCode) {
+                if (this.state.activeSpaceIndex > -1) {
+                    this.state.currentProtocol.spaces[this.state.activeSpaceIndex].influences[influenceCode] = classCode;
+                    this.renderWizard();
+                }
+            },
+            
+            setSpaceAsNormal(isNormal) {
+                if (this.state.activeSpaceIndex > -1 && isNormal) {
+                    const space = this.state.currentProtocol.spaces[this.state.activeSpaceIndex];
+                    space.influences = {}; // Reset to default normal values
+                    this.renderWizard();
+                }
+            },
+            
+            isSpaceAbnormal(space) {
+                for (const [code, selectedClass] of Object.entries(space.influences)) {
+                    const influenceDef = vvData.influences[code];
+                    if (influenceDef) {
+                        const classDef = influenceDef.classes.find(c => c.code === selectedClass);
+                        if (classDef && !classDef.normal) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            },
+
+            generateMeasuresAndRevisions() {
+                const abnormalInfluences = new Set();
+                this.state.currentProtocol.spaces.forEach(space => {
+                    if (this.isSpaceAbnormal(space)) {
+                        Object.entries(space.influences).forEach(([code, selectedClass]) => {
+                            const classDef = vvData.influences[code]?.classes.find(c => c.code === selectedClass);
+                            if (classDef && !classDef.normal) {
+                                abnormalInfluences.add(code);
+                            }
+                        });
+                    }
+                });
+
+                const measures = [];
+                if (abnormalInfluences.has('BC3')) measures.push(vvData.measures.BC3);
+                if (abnormalInfluences.has('BA4')) measures.push(vvData.measures.BA4);
+                if (abnormalInfluences.has('BA5')) measures.push(vvData.measures.BA5);
+                if (Array.from(abnormalInfluences).some(c => c.startsWith('AD') && c !== 'AD1')) measures.push(vvData.measures.AD_group);
+                if (abnormalInfluences.has('AN2')) measures.push(vvData.measures.AN2);
+                if (abnormalInfluences.has('CA2')) measures.push(vvData.measures.CA2);
+                if (abnormalInfluences.has('BE2')) measures.push(vvData.measures.BE2);
+                if (abnormalInfluences.has('AG2') || abnormalInfluences.has('AH2')) measures.push(vvData.measures.AG2_AH2);
+                if (abnormalInfluences.has('AR3') || abnormalInfluences.has('AS2')) measures.push(vvData.measures.AR_AS_group);
+                
+                return { measures };
+            },
+            
+            // --- EXPORT FUNCTIONS ---
+            renderPreview() {
+                const p = this.state.currentProtocol;
+                const { measures } = this.generateMeasuresAndRevisions();
+                const previewContainer = document.getElementById('pdf-preview-container');
+                
+                const renderList = (data) => {
+                    if (!data || data.filter(i => i.checked).length === 0) return '<ul><li>Nebyly specifikovány.</li></ul>';
+                    return `<ul>${data.filter(i => i.checked).map(item => `<li>${item.name}${item.note ? `: <em>${item.note}</em>` : ''}</li>`).join('')}</ul>`;
+                };
+                
+                const introText = `Zpracování tohoto „Protokolu o určení vnějších vlivů" bylo provedeno na základě objednávky zadavatele pro objekt ${p.objectName}, ${p.objectAddress}. Jedná se o vypracování protokolu o určení vnějších vlivů pro prostory uvedeného objektu. Protokol o určení vnějších vlivů je základní dokument pro přípravu projektové dokumentace, který zachycuje možná rizika a z nich vyplývající skutečnosti a zásadní technické požadavky na elektrickou instalaci. Vyhodnocení vnějších vlivů a z nich vyplývající technické požadavky na elektrickou instalaci stanovují kromě projektanta elektrické instalace i další specialisté z oborů, které mají na návrh a provoz elektrického instalace a elektrického zařízení navrhovaného objektu vliv. Zároveň je protokol o určení vnějších vlivů působících na elektrickou instalace nebo elektrické zařízení v době provedení ze základních dokumentů potřebných pro vedení revize (výchozí, pravidelné, mimořádné).`;
+                
+                const checkTicr = () => {
+                    let ticrRequired = false;
+                    let foundInfluences = [];
+                    p.spaces.forEach(space => {
+                        Object.entries(space.influences).forEach(([code, selectedClass]) => {
+                            const classDef = vvData.influences[code]?.classes.find(c => c.code === selectedClass);
+                            if (classDef && classDef.ticr) {
+                                ticrRequired = true;
+                                foundInfluences.push(`${code} (${space.name})`);
+                            }
+                        });
+                    });
+                    if (ticrRequired) {
+                        return `<p style="font-weight:bold; color:red;">Vyhodnocení: V projektu BYLY zjištěny vnější vlivy vyžadující osvědčení TIČR (${[...new Set(foundInfluences)].join(', ')}).</p>`;
+                    } else {
+                        return `<p style="font-weight:bold; color:green;">Vyhodnocení: V projektu NEBYLY zjištěny vnější vlivy vyžadující osvědčení TIČR.</p>`;
+                    }
+                };
+
+                const renderSpaceRecommendations = (space) => {
+                    let recommendations = [];
+                    Object.entries(space.influences).forEach(([code, selectedClass]) => {
+                        const classDef = vvData.influences[code]?.classes.find(c => c.code === selectedClass);
+                        if (classDef && classDef.recommendation) {
+                            recommendations.push(classDef.recommendation);
+                        }
+                    });
+                    if (recommendations.length === 0) return '';
+                    return `<div style="margin-top: 0.5rem; font-size: 9pt;"><strong>Specifická doporučení pro prostor:</strong><ul>${[...new Set(recommendations)].map(r => `<li>${r}</li>`).join('')}</ul></div>`;
+                };
+
+                let html = `
+                    <div id="protocol-content" style="padding: 10mm; min-height: 277mm; box-sizing: border-box;">
+                        <style>
+                            body { font-family: sans-serif; font-size: 10pt; } h1 { font-size: 16pt; font-weight: bold; text-align: center; margin-bottom: 1rem; } h2 { font-size: 12pt; font-weight: bold; margin-top: 1.5rem; margin-bottom: 0.5rem; border-bottom: 1px solid #ccc; padding-bottom: 0.25rem; } table { width: 100%; border-collapse: collapse; font-size: 9pt; } th, td { border: 1px solid #ddd; padding: 4px; text-align: left; } th { background-color: #f2f2f2; } .section { margin-bottom: 1.5rem; page-break-inside: avoid; }
+                        </style>
+                        <div class="section">
+                            <h1>PROTOKOL O URČENÍ VNĚJŠÍCH VLIVŮ</h1>
+                            <p style="text-align:center; font-size: 8pt; margin-bottom: 2rem;">(DLE ČSN 33 2000-5-51 ed.3 +Z1 + Z2 a ΤΝΙ 33 2000-5-51)</p>
+                            <table>
+                                <tr><td style="width: 25%;"><strong>Objekt:</strong></td><td>${p.objectName}, ${p.objectAddress}</td></tr>
+                                <tr><td><strong>Zadavatel:</strong></td><td>${p.client}</td></tr>
+                                <tr><td><strong>Ev.č. protokolu:</strong></td><td>${p.protocolId}</td></tr>
+                                <tr><td><strong>Datum:</strong></td><td>${new Date(p.date).toLocaleDateString('cs-CZ')}</td></tr>
+                                <tr><td><strong>Vypracoval:</strong></td><td>${p.author}</td></tr>
+                            </table>
+                        </div>
+                        <div class="section"><h2>A. Úvod</h2><p style="text-align: justify;">${introText}</p></div>
+                        <div class="section"><h2>B. Složení komise</h2><ul>${p.commission.map(m => `<li><strong>${m.role}:</strong> ${m.name}</li>`).join('')}</ul></div>
+                        <div class="section"><h2>C. Podkladová dokumentace</h2>${renderList(p.documentation)}</div>
+                        <div class="section"><h2>D. Použité technické předpisy a normy</h2>${renderList(p.standards)}</div>
+                        <div class="section"><h2>E. Použité typy vedení a způsobů uložení</h2>${renderList(p.wiring)}</div>
+                        <div class="section">
+                            <h2>F. Určení vnějších vlivů</h2>
+                            ${p.spaces.map(space => `
+                                <div style="margin-top: 1rem; page-break-inside: avoid;">
+                                    <h3><strong>Prostor: ${space.name}</strong> <span style="font-weight:normal; font-style:italic;">(${space.description})</span> - <span style="font-weight:bold;">${this.isSpaceAbnormal(space) ? 'ABNORMÁLNÍ' : 'NORMÁLNÍ'}</span></h3>
+                                    <table>
+                                        <thead><tr><th>Kód</th><th>Vliv</th><th>Třída</th><th>Popis</th></tr></thead>
+                                        <tbody>
+                                        ${Object.entries(vvData.influences).map(([code, data]) => {
+                                            const selectedClassCode = space.influences[code] || data.classes.find(c => c.normal)?.code || data.classes[0].code;
+                                            const selectedClass = data.classes.find(c => c.code === selectedClassCode);
+                                            return `<tr><td>${code}</td><td>${data.name}</td><td>${selectedClass.code}</td><td>${selectedClass.desc}</td></tr>`;
+                                        }).join('')}
+                                        </tbody>
+                                    </table>
+                                    ${renderSpaceRecommendations(space)}
+                                </div>`).join('')}
+                        </div>
+                        <div class="section"><h2>G. Stanovení termínů pravidelných revizí</h2>${renderList(p.revisions)}</div>
+                        <div class="section"><h2>H. Technická opatření</h2>${measures.length > 0 ? measures.map(m => `<p>${m}</p>`).join('') : '<p>Pro zadané vlivy nejsou vyžadována žádná specifická doplňková opatření.</p>'}</div>
+                        <div class="section"><h2>I. Osvědčení TIČR</h2><p style="font-size: 9pt; text-align: justify;">${vvData.ticrText}</p>${checkTicr()}</div>
+                    </div>
+                `;
+                previewContainer.innerHTML = html;
+            },
+
+            async generatePdf() {
+                const { jsPDF } = window.jspdf;
+                const content = document.getElementById('protocol-content');
+                
+                const originalBorderStyle = content.style.border;
+                content.style.border = 'none';
+
+                const canvas = await html2canvas(content, {
+                    scale: 3, // Higher scale for better quality
+                    useCORS: true,
+                    width: content.scrollWidth,
+                    height: content.scrollHeight,
+                    windowWidth: content.scrollWidth,
+                    windowHeight: content.scrollHeight
+                });
+                
+                content.style.border = originalBorderStyle;
+
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                
+                const margin = 3;
+                const contentWidth = pdfWidth - (2 * margin);
+                const contentHeight = pdfHeight - (2 * margin);
+
+                const imgWidth = canvas.width;
+                const imgHeight = canvas.height;
+                const ratio = imgWidth / imgHeight;
+                
+                const finalImgHeight = contentWidth / ratio;
+                let heightLeft = finalImgHeight;
+                let position = 0;
+
+                pdf.addImage(imgData, 'PNG', margin, margin, contentWidth, finalImgHeight);
+                pdf.rect(margin, margin, contentWidth, contentHeight);
+                heightLeft -= contentHeight;
+
+                while (heightLeft > 0) {
+                    position -= contentHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', margin, position + margin, contentWidth, finalImgHeight);
+                    pdf.rect(margin, margin, contentWidth, contentHeight);
+                    heightLeft -= contentHeight;
+                }
+                
+                pdf.save(`${this.state.currentProtocol.protocolId}.pdf`);
+            },
+            
+            generateDocx() {
+                if (typeof htmlDocx === 'undefined') {
+                    alert('Chyba: Knihovna pro export do Wordu se nenačetla.');
+                    return;
+                }
+                const content = document.getElementById('protocol-content').innerHTML;
+                const sourceHTML = `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <meta charset='utf-8'>
+                        <title>Protokol</title>
+                    </head>
+                    <body>${content}</body>
+                    </html>`;
+
+                const fileBlob = htmlDocx.asBlob(sourceHTML);
+                
+                try {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(fileBlob);
+                    link.download = `${this.state.currentProtocol.protocolId}.docx`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                } catch (e) {
+                    console.error('Chyba při exportu do Wordu:', e);
+                    alert('Při exportu do Wordu došlo k chybě.');
+                }
+            }
+        };
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>

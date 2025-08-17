@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulačka návratnosti FVE</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #334155;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+        }
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: #475569;
+        }
+        input[type="number"], input[type="text"], select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            color: #334155;
+            background-color: #f8fafc;
+            transition: all 0.2s ease-in-out;
+        }
+        input[type="number"]:focus, input[type="text"]:focus, select:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+            outline: none;
+        }
+        button {
+            background-color: #3b82f6;
+            color: #ffffff;
+            padding: 1rem 1.5rem;
+            border-radius: 0.75rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        button:hover {
+            background-color: #2563eb;
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .result-box {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .result-box h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1e3a8a;
+            margin-bottom: 1rem;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px dashed #c0d8f0;
+        }
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        .result-item strong {
+            color: #374151;
+        }
+        .error-message {
+            color: #dc2626;
+            font-weight: 500;
+            margin-top: 1rem;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #ffffff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 0.5rem;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .grid-cols-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+        .grid-cols-3 { /* Added for individual component input groups */
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem; /* Reduced gap for inner grid */
+        }
+        .grid-cols-3 .input-group { /* Reset margin for inputs within the 3-col grid */
+             margin-bottom: 0;
+        }
+        /* CSS rule to hide the preliminary recommendation when printing */
+        @media print {
+            #preliminaryRecommendationSection,
+            #inverterRecommendationSection { /* Hide inverter recommendation on print */
+                display: none !important;
+            }
+        }
+        .add-row-btn {
+            background-color: #10b981; /* Green color for add button */
+            margin-top: 1.5rem;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            display: block;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .add-row-btn:hover {
+            background-color: #059669;
+        }
+        .custom-component-row .remove-btn {
+            background-color: #ef4444; /* Red color for remove button */
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: none;
+            float: right;
+        }
+        .custom-component-row .remove-btn:hover {
+            background-color: #dc2626;
+        }
+        .print-button-container {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        .inverter-rec-box {
+            background-color: #e0f2f7; /* Light blue for inverter recommendation */
+            border: 1px solid #b2ebf2;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .inverter-rec-box h3 {
+            color: #00796b;
+            font-weight: 600;
+        }
+        .flex-row-center {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .monthly-input-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+        }
+        .monthly-input-grid .input-group {
+            margin-bottom: 0.5rem;
+        }
+        .roof-section {
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            background-color: #f8fafc;
+        }
+        .roof-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #cbd5e1;
+        }
+        .roof-section-header h4 {
+            font-weight: 600;
+            color: #475569;
+        }
+        .remove-roof-btn {
+            background-color: #ef4444;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: none;
+        }
+        .remove-roof-btn:hover {
+            background-color: #dc2626;
+        }
+        .panel-suggestion {
+            font-size: 0.875rem; /* text-sm */
+            color: #6b7280; /* text-gray-500 */
+            margin-left: 0.5rem;
+        }
+        .panels-per-roof-item {
+            margin-bottom: 0.5rem;
+            padding: 0.5rem 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .panels-per-roof-item:last-child {
+            border-bottom: none;
+        }
+
+        @media (max-width: 768px) {
+            .grid-cols-2, .grid-cols-3, .monthly-input-grid {
+                grid-template-columns: 1fr;
+            }
+            .add-row-btn, .print-button-container button {
+                width: 100%;
+            }
+            .print-button-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-100 to-indigo-200">
+    <div class="container">
+        <h1 class="text-3xl font-bold text-center text-blue-800 mb-6">Kalkulačka návratnosti FVE</h1>
+
+        <!-- Vstupní data -->
+        <div class="input-section">
+            <h2 class="section-title">Vstupní data objektu a spotřeby</h2>
+            
+            <div id="roofSectionsContainer">
+                <!-- Dynamicky přidávané sekce střechy -->
+            </div>
+            <button type="button" class="add-row-btn" onclick="addRoofSection()">Přidat další plochu střechy</button>
+
+            <!-- Annual Consumption Manual Input -->
+            <div class="mt-4 input-group">
+                <div class="flex-row-center">
+                    <label for="annualConsumptionManual" class="block font-semibold text-blue-700 mb-0">Roční spotřeba objektu (kWh):</label>
+                    <input type="checkbox" id="useAnnualConsumption" onchange="toggleConsumptionInput(); handleConsumptionChange();" class="w-auto h-auto">
+                    <label for="useAnnualConsumption" class="text-sm font-normal mb-0">Použít tuto hodnotu</label>
+                </div>
+                <input type="number" id="annualConsumptionManual" value="26000" min="0" oninput="handleConsumptionChange()" disabled>
+            </div>
+
+            <!-- Daily Consumption Inputs -->
+            <div class="mt-4" id="dailyConsumptionInputs">
+                <label class="block font-semibold mb-2 text-blue-700">Týdenní spotřeba objektu po dnech (kWh/den):</label>
+                <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="input-group">
+                        <label for="monConsumption" class="text-sm">Pondělí:</label>
+                        <input type="number" id="monConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="tueConsumption" class="text-sm">Úterý:</label>
+                        <input type="number" id="tueConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="wedConsumption" class="text-sm">Středa:</label>
+                        <input type="number" id="wedConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="thuConsumption" class="text-sm">Čtvrtek:</label>
+                        <input type="number" id="thuConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="friConsumption" class="text-sm">Pátek:</label>
+                        <input type="number" id="friConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="satConsumption" class="text-sm">Sobota:</label>
+                        <input type="number" id="satConsumption" value="80" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="sunConsumption" class="text-sm">Neděle:</label>
+                        <input type="number" id="sunConsumption" value="70" min="0" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="totalWeeklyConsumption" class="text-sm font-bold">Celková týdenní spotřeba:</label>
+                        <input type="number" id="totalWeeklyConsumption" value="500" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nezávazné doporučení FVE - Tato sekce nebude viditelná při tisku do PDF -->
+        <div id="preliminaryRecommendationSection" class="input-section bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <h2 class="section-title text-yellow-800 border-yellow-300">Nezávazné doporučení velikosti FVE</h2>
+            <p class="text-yellow-700 leading-relaxed" id="preliminaryRecommendationText">
+                Zde se zobrazí nezávazné doporučení velikosti fotovoltaické elektrárny na základě zadaných parametrů střechy a spotřeby.
+            </p>
+        </div>
+
+        <!-- Doporučení pro střídač Solax - Skryto při tisku -->
+        <div id="inverterRecommendationSection" class="input-section inverter-rec-box">
+            <h2 class="section-title text-teal-800 border-teal-300">Doporučení pro Solax střídače</h2>
+            <p class="text-teal-700 leading-relaxed" id="inverterRecommendationText">
+                Zde se zobrazí doporučená konfigurace Solax střídačů.
+            </p>
+        </div>
+
+        <!-- Měsíční rozložení výroby FVE -->
+        <div class="input-section">
+            <h2 class="section-title">Měsíční rozložení výroby FVE (%)</h2>
+            <div class="flex-row-center mb-2">
+                <label for="editMonthlyProduction" class="block font-semibold text-blue-700 mb-0">Upravit měsíční rozložení:</label>
+                <input type="checkbox" id="editMonthlyProduction" onchange="toggleMonthlyProductionEditability();" class="w-auto h-auto">
+            </div>
+            <p class="text-sm text-gray-600 mb-4">Tyto hodnoty představují typické procento celkové roční výroby pro každý měsíc v České republice. Součet je 100%.</p>
+            <div class="monthly-input-grid">
+                <div class="input-group">
+                    <label for="prodJan" class="text-sm">Leden:</label>
+                    <input type="number" id="prodJan" value="2.5" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodFeb" class="text-sm">Únor:</label>
+                    <input type="number" id="prodFeb" value="3.5" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodMar" class="text-sm">Březen:</label>
+                    <input type="number" id="prodMar" value="8.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodApr" class="text-sm">Duben:</label>
+                    <input type="number" id="prodApr" value="11.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodMay" class="text-sm">Květen:</label>
+                    <input type="number" id="prodMay" value="13.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodJun" class="text-sm">Červen:</label>
+                    <input type="number" id="prodJun" value="14.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodJul" class="text-sm">Červenec:</label>
+                    <input type="number" id="prodJul" value="13.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodAug" class="text-sm">Srpen:</label>
+                    <input type="number" id="prodAug" value="12.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodSep" class="text-sm">Září:</label>
+                    <input type="number" id="prodSep" value="10.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodOct" class="text-sm">Říjen:</label>
+                    <input type="number" id="prodOct" value="8.0" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodNov" class="text-sm">Listopad:</label>
+                    <input type="number" id="prodNov" value="3.5" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+                <div class="input-group">
+                    <label for="prodDec" class="text-sm">Prosinec:</label>
+                    <input type="number" id="prodDec" value="1.5" min="0" max="100" step="0.1" readonly oninput="validateMonthlyProduction()">
+                </div>
+            </div>
+            <p id="monthlyProductionSum" class="text-right font-semibold mt-2"></p>
+        </div>
+
+
+        <div class="input-section">
+            <h2 class="section-title">
+                Náklady na komponenty FVE (Kč) 
+            </h2>
+            <!-- PV Panely -->
+            <div class="input-group">
+                <label>PV panely: <span id="recommendedPanelsDisplay" class="text-base font-normal text-green-700 ml-2"></span></label>
+                <div class="grid grid-cols-3 gap-2 mb-2">
+                    <div>
+                        <label for="panelWattage" class="text-sm">Výkon panelu (Wp):</label>
+                        <select id="panelWattage" onchange="handleConsumptionChange(); updatePanelsCount()">
+                            <option value="410">410 Wp</option>
+                            <option value="450">450 Wp</option>
+                            <option value="500" selected>500 Wp</option>
+                            <option value="550">550 Wp</option>
+                        </select>
+                    </div>
+                    <div class="col-span-2">
+                        <label for="panelFootprintTotal" class="text-sm">Plocha všech panelů (m²):</label>
+                        <input type="number" id="panelFootprintTotal" value="100.0" min="0.1" step="0.1" readonly>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="panelsPricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="panelsPricePerPiece" value="3000" min="0" oninput="updateComponentTotal('panels')">
+                    </div>
+                    <div>
+                        <label for="panelsCount" class="text-sm">Počet kusů (celkem):</label>
+                        <input type="number" id="panelsCount" value="50" min="0" readonly>
+                    </div>
+                    <div>
+                        <label for="costPanels" class="text-sm">Celkem:</label>
+                        <input type="number" id="costPanels" value="150000" min="0" readonly>
+                    </div>
+                </div>
+                <div id="panelsPerRoofInputContainer" class="mt-4">
+                    <!-- Inputs for panels per roof section will be added here dynamically by addRoofSection -->
+                </div>
+            </div>
+            <!-- Optimizéry -->
+            <div class="input-group">
+                <label>Optimizéry:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="optimizersPricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="optimizersPricePerPiece" value="600" min="0" oninput="updateComponentTotal('optimizers')">
+                    </div>
+                    <div>
+                        <label for="optimizersCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="optimizersCount" value="50" min="0" oninput="updateComponentTotal('optimizers')">
+                    </div>
+                    <div>
+                        <label for="costOptimizers" class="text-sm">Celkem:</label>
+                        <input type="number" id="costOptimizers" value="30000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Měnič -->
+            <div class="input-group">
+                <label>Měnič:</label>
+                <div class="grid grid-cols-3 gap-2 mb-2">
+                    <div>
+                        <label for="inverterSizeSelect" class="text-sm">Velikost střídače (kW):</label>
+                        <select id="inverterSizeSelect" onchange="updateComponentTotal('inverter')">
+                            <option value="5">5 kW</option>
+                            <option value="6">6 kW</option>
+                            <option value="8">8 kW</option>
+                            <option value="10" selected>10 kW</option>
+                            <option value="12">12 kW</option>
+                            <option value="15">15 kW</option>
+                            <option value="20">20 kW</option>
+                            <option value="25">25 kW</option>
+                            <option value="30">30 kW</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="inverterPricePerPiece" class="text-sm">Cena za ks (celkem za střídač):</label>
+                        <input type="number" id="inverterPricePerPiece" value="50000" min="0" oninput="updateComponentTotal('inverter')">
+                    </div>
+                    <div>
+                        <label for="inverterCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="inverterCount" value="1" min="0" oninput="updateComponentTotal('inverter')">
+                    </div>
+                    <div>
+                        <label for="costInverter" class="text-sm">Celkem:</label>
+                        <input type="number" id="costInverter" value="50000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Nosné konstrukce -->
+            <div class="input-group">
+                <label>Nosné konstrukce:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="structurePricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="structurePricePerPiece" value="400" min="0" oninput="updateComponentTotal('structure')">
+                    </div>
+                    <div>
+                        <label for="structureCount" class="text-sm">Počet kusů/m²:</label>
+                        <input type="number" id="structureCount" value="50" min="0" oninput="updateComponentTotal('structure')">
+                    </div>
+                    <div>
+                        <label for="costStructure" class="text-sm">Celkem:</label>
+                        <input type="number" id="costStructure" value="20000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Rozvaděče AC -->
+            <div class="input-group">
+                <label>Rozvaděče AC:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="distributorsACPricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="distributorsACPricePerPiece" value="10000" min="0" oninput="updateComponentTotal('distributorsAC')">
+                    </div>
+                    <div>
+                        <label for="distributorsACCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="distributorsACCount" value="1" min="0" oninput="updateComponentTotal('distributorsAC')">
+                    </div>
+                    <div>
+                        <label for="costDistributorsAC" class="text-sm">Celkem:</label>
+                        <input type="number" id="costDistributorsAC" value="10000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Rozvaděče DC -->
+            <div class="input-group">
+                <label>Rozvaděče DC:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="distributorsDCPricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="distributorsDCPricePerPiece" value="10000" min="0" oninput="updateComponentTotal('distributorsDC')">
+                    </div>
+                    <div>
+                        <label for="distributorsDCCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="distributorsDCCount" value="1" min="0" oninput="updateComponentTotal('distributorsDC')">
+                    </div>
+                    <div>
+                        <label for="costDistributorsDC" class="text-sm">Celkem:</label>
+                        <input type="number" id="costDistributorsDC" value="10000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Montáž -->
+            <div class="input-group">
+                <label>Montáž:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="installationPricePerPiece" class="text-sm">Cena za ks (den/hod):</label>
+                        <input type="number" id="installationPricePerPiece" value="8000" min="0" oninput="updateComponentTotal('installation')">
+                    </div>
+                    <div>
+                        <label for="installationCount" class="text-sm">Počet jednotek:</label>
+                        <input type="number" id="installationCount" value="10" min="0" oninput="updateComponentTotal('installation')">
+                    </div>
+                    <div>
+                        <label for="costInstallation" class="text-sm">Celkem:</label>
+                        <input type="number" id="costInstallation" value="80000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Bateriové úložiště -->
+            <div class="input-group">
+                <label>Bateriové úložiště:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="batteryPricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="batteryPricePerPiece" value="0" min="0" oninput="updateComponentTotal('battery')">
+                    </div>
+                    <div>
+                        <label for="batteryCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="batteryCount" value="0" min="0" oninput="updateComponentTotal('battery')">
+                    </div>
+                    <div>
+                        <label for="costBattery" class="text-sm">Celkem:</label>
+                        <input type="number" id="costBattery" value="0" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+            <!-- Administrativní a povolovací náklady -->
+            <div class="input-group">
+                <label>Administrativní a povolovací náklady:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label for="administrativePricePerPiece" class="text-sm">Cena za ks:</label>
+                        <input type="number" id="administrativePricePerPiece" value="15000" min="0" oninput="updateComponentTotal('administrative')">
+                    </div>
+                    <div>
+                        <label for="administrativeCount" class="text-sm">Počet kusů:</label>
+                        <input type="number" id="administrativeCount" value="1" min="0" oninput="updateComponentTotal('administrative')">
+                    </div>
+                    <div>
+                        <label for="costAdministrative" class="text-sm">Celkem:</label>
+                        <input type="number" id="costAdministrative" value="15000" min="0" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kontejner pro dynamicky přidávané komponenty -->
+            <div id="dynamicComponentsContainer">
+                <!-- Zde se budou přidávat nové řádky pro komponenty -->
+            </div>
+
+            <button type="button" class="add-row-btn" onclick="addCustomComponent()">Přidat další komponentu</button>
+        </div>
+
+        <div class="input-section">
+            <h2 class="section-title">Finanční parametry</h2>
+            <div class="grid-cols-2">
+                <div class="input-group">
+                    <label for="currentKwhPriceToTenants">Aktuální cena kWh pro nájemce (Kč/kWh):</label>
+                    <input type="number" id="currentKwhPriceToTenants" value="5.0" min="0.1" step="0.1" oninput="updatePpaPriceFromDiscount()">
+                </div>
+                <div class="input-group">
+                    <label for="discountPercentage">Doporučená/nastavená sleva na PPA (%):</label>
+                    <input type="number" id="discountPercentage" value="20" min="0" max="100" step="1" oninput="updatePpaPriceFromDiscount()">
+                </div>
+                <div class="input-group">
+                    <label for="ppaPrice">Prodejní cena elektřiny majiteli (Kč/kWh):</label>
+                    <input type="number" id="ppaPrice" value="4.0" min="0.1" step="0.1">
+                </div>
+                <div class="input-group">
+                    <div class="flex-row-center mb-2">
+                        <label for="surplusPrice" class="text-sm font-semibold mb-0">Prodejní cena přebytků do sítě (Kč/kWh):</label>
+                        <input type="checkbox" id="useSurplusSale" onchange="toggleSurplusSale(); calculateFVE();" checked class="w-auto h-auto">
+                        <label for="useSurplusSale" class="text-sm font-normal mb-0">Prodávat přebytky</label>
+                    </div>
+                    <input type="number" id="surplusPrice" value="2.0" min="0.1" step="0.1">
+                </div>
+                <div class="input-group">
+                    <label for="roofRentalFee">Poplatek majiteli za pronájem střechy (Kč/kWh vyrobené):</label>
+                    <input type="number" id="roofRentalFee" value="0.5" min="0" step="0.01">
+                    <span id="recommendedRoofRentalFeeDisplay" class="panel-suggestion"></span>
+                </div>
+                <div class="input-group">
+                    <label for="annualMaintenance">Roční náklady na údržbu a servis (Kč):</label>
+                    <input type="number" id="annualMaintenance" value="5000" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="annualInsurance">Roční náklady na pojištění (Kč):</label>
+                    <input type="number" id="annualInsurance" value="4000" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="degradationRate">Roční degradace výkonu panelů (%):</label>
+                    <input type="number" id="degradationRate" value="0.5" min="0" max="5" step="0.1">
+                </div>
+                <div class="input-group">
+                    <label for="subsidyPercentage">Výše dotace/podpory (% z celk. nákladů):</label>
+                    <input type="number" id="subsidyPercentage" value="0" min="0" max="100">
+                </div>
+                <div class="input-group">
+                    <label for="discountRate">Diskontní sazba pro NPV (%):</label>
+                    <input type="number" id="discountRate" value="5" min="0" max="20" step="0.1">
+                </div>
+            </div>
+        </div>
+
+        <div class="print-button-container">
+            <button id="calculateBtn">Spočítat návratnost a rozpočet</button>
+            <button type="button" onclick="window.print()">Tisk do PDF</button>
+            <!-- Tlačítko pro generování zprávy zákazníkovi bylo dočasně odstraněno -->
+        </div>
+
+        <div id="loading" class="text-center text-blue-600 font-semibold hidden">
+            <span class="loading-spinner"></span> Probíhá výčet...
+        </div>
+        <div id="errorMessage" class="error-message hidden"></div>
+
+        <!-- Výsledky -->
+        <div id="results" class="hidden">
+            <h2 class="section-title">Výsledky analýzy</h2>
+            <div class="result-box">
+                <h3>Doporučení a rentabilita</h3>
+                <div class="result-item">
+                    <span>Doporučená velikost FVE:</span>
+                    <strong id="recommendedFVE"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Roční výroba FVE (odhad):</span>
+                    <strong id="annualProduction"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Odhadovaná roční spotřeba objektu:</span>
+                    <strong id="annualConsumptionEstimate"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Celkové investiční náklady:</span>
+                    <strong id="totalInvestment"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Návratnost investice (doba v letech):</span>
+                    <strong id="paybackPeriod"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Čistá současná hodnota (NPV, 15 let):</span>
+                    <strong id="npvValue"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Rentabilita projektu:</span>
+                    <strong id="projectRentability"></strong>
+                </div>
+            </div>
+
+            <div class="result-box mt-6">
+                <h3>Interní rozpočet a tok peněz (roční)</h3>
+                <div class="result-item">
+                    <span>Příjmy z prodeje elektřiny majiteli (PPA):</span>
+                    <strong id="ppaRevenue"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Příjmy z prodeje přebytků do sítě:</span>
+                    <strong id="surplusRevenue"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Celkové roční příjmy:</span>
+                    <strong id="totalAnnualRevenue"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Poplatek za pronájem střechy:</span>
+                    <strong id="roofRentalCost"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Roční provozní a údržbové náklady:</span>
+                    <strong id="totalAnnualOpEx"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Čistý roční příjem (po op. nákladech a pronájmu):</span>
+                    <strong id="netAnnualIncome"></strong>
+                </div>
+                <h4 class="mt-4 font-semibold text-lg text-blue-700">Rozpis investičních nákladů:</h4>
+                <div class="result-item">
+                    <span>PV panely:</span>
+                    <strong id="breakdownPanels"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Optimizéry:</span>
+                    <strong id="breakdownOptimizers"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Měnič:</span>
+                    <strong id="breakdownInverter"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Nosné konstrukce:</span>
+                    <strong id="breakdownStructure"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Rozvaděče AC:</span>
+                    <strong id="breakdownDistributorsAC"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Rozvaděče DC:</span>
+                    <strong id="breakdownDistributorsDC"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Montáž:</span>
+                    <strong id="breakdownInstallation"></strong>
+                </div>
+                 <div class="result-item">
+                    <span>Bateriové úložiště:</span>
+                    <strong id="breakdownBattery"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Administrativní a povolovací náklady:</span>
+                    <strong id="breakdownAdministrative"></strong>
+                </div>
+                <div class="custom-breakdown-items">
+                    <!-- Custom components cost breakdown will be added here -->
+                </div>
+
+                <h4 class="mt-4 font-semibold text-lg text-blue-700">Rozpis materiálu (počet kusů):</h4>
+                <div class="result-item">
+                    <span>PV panely (celkem):</span>
+                    <strong id="breakdownPanelsMaterial"></strong>
+                </div>
+                <div id="perRoofSectionBreakdown">
+                    <!-- Per roof section panel breakdown will be added here -->
+                </div>
+                <div class="result-item">
+                    <span>Měnič:</span>
+                    <strong id="breakdownInverterMaterial"></strong>
+                </div>
+                <div id="customMaterialBreakdownItems">
+                    <!-- Custom components material breakdown will be added here -->
+                </div>
+                
+                <div class="result-item">
+                    <span>Zastavěná plocha panelů (celkem):</span>
+                    <strong id="breakdownFootprint"></strong>
+                </div>
+                <div class="result-item">
+                    <span>Uplatněná dotace/podpora:</span>
+                    <strong id="breakdownSubsidy"></strong>
+                </div>
+            </div>
+
+            <!-- Analýza rentability a návrhy na úpravu -->
+            <div class="result-box mt-6">
+                <h3>Analýza rentability a návrhy na úpravu</h3>
+                <p id="profitabilityAnalysisText" class="leading-relaxed"></p>
+                <ul id="suggestionsList" class="list-disc list-inside mt-4 text-gray-700">
+                    <!-- Suggestions will be added here -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('calculateBtn').addEventListener('click', calculateFVE);
+
+        // Global counter for custom components
+        let customComponentCount = 0;
+        // Flag to track if ppaPrice has been manually edited by the user
+        let isPpaPriceManuallyEdited = false;
+        // Global counter for roof sections
+        let roofSectionCount = 0;
+
+        // Store last calculated results globally for report generation
+        let lastCalculatedResults = {};
+
+        // Function to update the total for a specific component dynamically (fixed components)
+        function updateComponentTotal(componentId) {
+            let pricePerPiece;
+            let count;
+
+            if (componentId === 'inverter') {
+                // For inverter, pricePerPiece is the cost of one selected inverter unit
+                pricePerPiece = parseFloat(document.getElementById('inverterPricePerPiece').value);
+                count = parseFloat(document.getElementById('inverterCount').value);
+            } else {
+                pricePerPiece = parseFloat(document.getElementById(`${componentId}PricePerPiece`).value);
+                count = parseFloat(document.getElementById(`${componentId}Count`).value);
+            }
+            
+            const totalElement = document.getElementById(`cost${capitalizeFirstLetter(componentId)}`);
+
+            if (!isNaN(pricePerPiece) && !isNaN(count)) {
+                totalElement.value = (pricePerPiece * count).toFixed(0);
+            } else {
+                totalElement.value = 0;
+            }
+        }
+
+        // Function to update the total for a custom component dynamically
+        function updateCustomComponentTotal(idPrefix) {
+            const pricePerPiece = parseFloat(document.getElementById(`${idPrefix}PricePerPiece`).value);
+            const count = parseFloat(document.getElementById(`${idPrefix}Count`).value);
+            const totalElement = document.getElementById(`${idPrefix}Total`);
+
+            if (!isNaN(pricePerPiece) && !isNaN(count)) {
+                totalElement.value = (pricePerPiece * count).toFixed(0);
+            } else {
+                totalElement.value = 0;
+            }
+        }
+
+        // Function to add a new custom component row
+        function addCustomComponent() {
+            customComponentCount++;
+            const container = document.getElementById('dynamicComponentsContainer');
+            const newRowId = `customComponent_${customComponentCount}`;
+            const idPrefix = `custom_${customComponentCount}`;
+
+            const newComponentHtml = `
+                <div class="input-group custom-component-row" id="${newRowId}">
+                    <label>
+                        Vlastní komponenta <input type="text" id="${idPrefix}Name" placeholder="Název komponenty" value="Nová komponenta ${customComponentCount}" class="inline-block w-auto text-sm mr-2 p-1" style="width: 150px;">
+                        <button type="button" class="remove-btn" onclick="removeCustomComponent('${newRowId}')">X</button>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label for="${idPrefix}PricePerPiece" class="text-sm">Cena za ks:</label>
+                            <input type="number" id="${idPrefix}PricePerPiece" value="0" min="0" oninput="updateCustomComponentTotal('${idPrefix}')">
+                        </div>
+                        <div>
+                            <label for="${idPrefix}Count" class="text-sm">Počet kusů:</label>
+                            <input type="number" id="${idPrefix}Count" value="0" min="0" oninput="updateCustomComponentTotal('${idPrefix}')">
+                        </div>
+                        <div>
+                            <label for="${idPrefix}Total" class="text-sm">Celkem:</label>
+                            <input type="number" id="${idPrefix}Total" value="0" min="0" readonly class="custom-total-field">
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', newComponentHtml);
+        }
+
+        // Function to remove a custom component row
+        function removeCustomComponent(rowId) {
+            const rowToRemove = document.getElementById(rowId);
+            if (rowToRemove) {
+                rowToRemove.remove();
+            }
+        }
+
+        // Helper to capitalize first letter for ID construction
+        function capitalizeFirstLetter(string) {
+            return string.charAt(0).toUpperCase() + string.slice(1);
+        }
+
+        // Toggles between manual annual consumption and daily consumption inputs
+        function toggleConsumptionInput() {
+            const useAnnualCheckbox = document.getElementById('useAnnualConsumption');
+            const annualManualInput = document.getElementById('annualConsumptionManual');
+            const dailyConsumptionDiv = document.getElementById('dailyConsumptionInputs');
+
+            if (useAnnualCheckbox.checked) {
+                annualManualInput.disabled = false;
+                dailyConsumptionDiv.style.display = 'none';
+            } else {
+                annualManualInput.disabled = true;
+                dailyConsumptionDiv.style.display = 'block';
+            }
+        }
+
+        // Toggles the surplus sale input field
+        function toggleSurplusSale() {
+            const useSurplusCheckbox = document.getElementById('useSurplusSale');
+            const surplusPriceInput = document.getElementById('surplusPrice');
+            surplusPriceInput.disabled = !useSurplusCheckbox.checked;
+        }
+
+        // Function to get the correct annual consumption based on checkbox
+        function getAnnualConsumption() {
+            const useAnnualCheckbox = document.getElementById('useAnnualConsumption');
+            if (useAnnualCheckbox.checked) {
+                return parseFloat(document.getElementById('annualConsumptionManual').value);
+            } else {
+                const dailyConsumptions = [
+                    parseFloat(document.getElementById('monConsumption').value),
+                    parseFloat(document.getElementById('tueConsumption').value),
+                    parseFloat(document.getElementById('wedConsumption').value),
+                    parseFloat(document.getElementById('thuConsumption').value),
+                    parseFloat(document.getElementById('friConsumption').value),
+                    parseFloat(document.getElementById('satConsumption').value),
+                    parseFloat(document.getElementById('sunConsumption').value)
+                ];
+                const weeklyConsumption = dailyConsumptions.reduce((sum, current) => sum + current, 0);
+                document.getElementById('totalWeeklyConsumption').value = weeklyConsumption.toFixed(0); // Update total weekly for display
+                return weeklyConsumption * 52;
+            }
+        }
+
+        // Function to update PPA price based on current KWh price and discount
+        function updatePpaPriceFromDiscount() {
+            if (isPpaPriceManuallyEdited) {
+                return; // Do not override if user has manually edited
+            }
+
+            const currentKwhPrice = parseFloat(document.getElementById('currentKwhPriceToTenants').value);
+            const discountPercentage = parseFloat(document.getElementById('discountPercentage').value);
+
+            if (!isNaN(currentKwhPrice) && currentKwhPrice > 0 && !isNaN(discountPercentage) && discountPercentage >= 0 && discountPercentage <= 100) {
+                const calculatedPpaPrice = currentKwhPrice * (1 - discountPercentage / 100);
+                document.getElementById('ppaPrice').value = calculatedPpaPrice.toFixed(2);
+            } else {
+                // Only clear if the original value was not manually set
+                if (!isPpaPriceManuallyEdited) {
+                    document.getElementById('ppaPrice').value = ''; 
+                }
+            }
+        }
+
+        // Centralized handler for any change that affects recommendations
+        function handleConsumptionChange() {
+            calculatePreliminaryRecommendation();
+            updatePanelsCount(); // This now relies on the internal recommendedFVE_kWp calculated by preliminary rec
+            recommendSolaxInverter(calculateRecommendedFVEkWp()); // Pass calculated recommended FVE kWp
+            updatePpaPriceFromDiscount(); // Call this to update PPA price based on new inputs
+        }
+
+        // Helper to calculate recommended FVE kWp, used by multiple functions
+        function calculateRecommendedFVEkWp() {
+            let totalPotentialKWpFromAllRoofs = 0;
+            const roofSections = document.querySelectorAll('.roof-section');
+
+            if (roofSections.length === 0) {
+                return 0; // No roof sections to calculate from
+            }
+
+            const annualConsumption = getAnnualConsumption();
+            const baseProductionPerKWp = 1000; // kWh/kWp/rok
+
+            roofSections.forEach(section => {
+                const sectionId = section.id.split('_')[1]; // e.g., '0' for roofSection_0
+                const roofArea = parseFloat(document.getElementById(`roofArea_${sectionId}`).value);
+                const roofInclination = parseFloat(document.getElementById(`roofInclination_${sectionId}`).value);
+                const roofOrientation = document.getElementById(`roofOrientation_${sectionId}`).value;
+
+                if (isNaN(roofArea) || roofArea <= 0 || isNaN(roofInclination) || roofInclination < 0 || roofInclination > 90) {
+                    return; // Skip invalid sections
+                }
+
+                const orientationFactor = {
+                    'jih': 1.0, 'jihovychod': 0.98, 'jihozapad': 0.98,
+                    'vychod': 0.9, 'zapad': 0.9, 'sever': 0.6
+                }[roofOrientation];
+
+                let inclinationFactor = 1.0;
+                if (roofInclination < 20 || roofInclination > 50) {
+                    inclinationFactor = 0.9;
+                } else if (roofInclination < 25 || roofInclination > 40) {
+                    inclinationFactor = 0.95;
+                }
+
+                // Max FVE kWp for this section based on its area
+                const maxFVE_kWp_by_section_area = roofArea / 5; // Assuming 5m2 per kWp
+
+                // Contribution of this section to overall FVE kWp
+                // For simplicity, we'll assume each section contributes proportionally to the total FVE needed.
+                const potentialKWpForSection = maxFVE_kWp_by_section_area; // Max capacity of this roof section
+
+                totalPotentialKWpFromAllRoofs += potentialKWpForSection;
+            });
+
+            // Re-adjust totalRecommendedFVE_kWp based on consumption, but respect roof area limits
+            const recommendedFVE_kWp_by_consumption = annualConsumption / baseProductionPerKWp * 1.1;
+            return Math.min(totalPotentialKWpFromAllRoofs, recommendedFVE_kWp_by_consumption);
+        }
+
+
+        // Function to calculate and display preliminary FVE recommendation AND pre-fill panel count
+        function calculatePreliminaryRecommendation() {
+            const panelWattage = parseFloat(document.getElementById('panelWattage').value);
+            const annualConsumption = getAnnualConsumption();
+
+            let totalRoofArea = 0;
+            const roofSections = document.querySelectorAll('.roof-section');
+            roofSections.forEach(section => {
+                const sectionId = section.id.split('_')[1];
+                totalRoofArea += parseFloat(document.getElementById(`roofArea_${sectionId}`).value) || 0;
+            });
+
+            if (totalRoofArea <= 0 || isNaN(annualConsumption) || annualConsumption <= 0 || isNaN(panelWattage) || panelWattage <= 0) {
+                document.getElementById('preliminaryRecommendationText').textContent = 'Prosím, zadejte platné hodnoty pro plochu střechy, sklon, orientaci, spotřebu a výkon panelu pro získání doporučení.';
+                document.getElementById('inverterRecommendationText').textContent = 'Zadejte platné vstupní údaje pro doporučení střídače.';
+                return;
+            }
+
+            const recommendedFVE_kWp = calculateRecommendedFVEkWp(); // Use the helper function here
+            
+            let totalEstimatedAnnualProduction = 0;
+            let totalTheoreticalRoofKWp = 0; // Sum of max kWp from all roof areas
+
+            roofSections.forEach(section => {
+                const sectionId = section.id.split('_')[1];
+                const roofArea = parseFloat(document.getElementById(`roofArea_${sectionId}`).value);
+                const roofInclination = parseFloat(document.getElementById(`roofInclination_${sectionId}`).value);
+                const roofOrientation = document.getElementById(`roofOrientation_${sectionId}`).value;
+
+                const orientationFactor = {
+                    'jih': 1.0, 'jihovychod': 0.98, 'jihozapad': 0.98,
+                    'vychod': 0.9, 'zapad': 0.9, 'sever': 0.6
+                }[roofOrientation];
+
+                let inclinationFactor = 1.0;
+                if (roofInclination < 20 || roofInclination > 50) {
+                    inclinationFactor = 0.9;
+                } else if (roofInclination < 25 || roofInclination > 40) {
+                    inclinationFactor = 0.95;
+                }
+                const baseProductionPerKWp = 1000;
+                const sectionKWpCapacity = roofArea / 5; // Potential kWp for this section
+                totalTheoreticalRoofKWp += sectionKWpCapacity;
+                totalEstimatedAnnualProduction += sectionKWpCapacity * baseProductionPerKWp * orientationFactor * inclinationFactor;
+            });
+
+            // Scale total estimated production to match the overall recommended FVE_kWp
+            if (totalTheoreticalRoofKWp > 0) {
+                const overallProductionFactor = recommendedFVE_kWp / totalTheoreticalRoofKWp;
+                totalEstimatedAnnualProduction *= overallProductionFactor;
+            } else {
+                totalEstimatedAnnualProduction = recommendedFVE_kWp * 1000; // Fallback if no roof area
+            }
+
+
+            document.getElementById('preliminaryRecommendationText').innerHTML = `
+                Na základě zadaných údajů o střechách (celková plocha: ${totalRoofArea.toFixed(0)} m²) a roční spotřebě ${annualConsumption.toFixed(0)} kWh,
+                doporučujeme zvážit FVE o **velikosti přibližně ${recommendedFVE_kWp.toFixed(2)} kWp**.
+                Tato velikost by mohla generovat přibližně **${totalEstimatedAnnualProduction.toFixed(0)} kWh** ročně,
+                s ohledem na ideální podmínky pro instalaci na vašich střechách.
+            `;
+        }
+
+        // New function to update panels count based on recommended FVE size and panel wattage
+        function updatePanelsCount() {
+            const panelWattage = parseFloat(document.getElementById('panelWattage').value);
+            const currentRecommendedFVE_kWp = calculateRecommendedFVEkWp(); // Get the latest recommended FVE kWp
+
+            let numberOfPanels = 0;
+            if (!isNaN(currentRecommendedFVE_kWp) && currentRecommendedFVE_kWp > 0 && !isNaN(panelWattage) && panelWattage > 0) {
+                numberOfPanels = Math.ceil((currentRecommendedFVE_kWp * 1000) / panelWattage);
+            }
+            // document.getElementById('panelsCount').value = numberOfPanels; // This is now updated by updateTotalPanelsFromRoofs
+            updateComponentTotal('panels'); // Update the total cost for panels
+
+            // Calculate and display total footprint of all panels
+            const panelAreaPerPiece = panelDimensions[panelWattage] || 0;
+            const totalFootprintCalculated = numberOfPanels * panelAreaPerPiece * 1.15; // 15% for spacing
+            document.getElementById('panelFootprintTotal').value = totalFootprintCalculated.toFixed(2); // Changed ID to panelFootprintTotal
+
+            // Update the recommended panels display next to the heading
+            const recommendedPanelsDisplay = document.getElementById('recommendedPanelsDisplay');
+            if (recommendedPanelsDisplay) {
+                if (numberOfPanels > 0) {
+                    recommendedPanelsDisplay.innerHTML = `(Doporučeno: ${numberOfPanels} ks panelů)`;
+                    recommendedPanelsDisplay.style.color = 'green';
+                } else {
+                    recommendedPanelsDisplay.innerHTML = `(Zadejte platné údaje pro doporučení panelů)`;
+                    recommendedPanelsDisplay.style.color = 'orange';
+                }
+            }
+
+            // Distribute panels to individual roof sections
+            distributePanelsToRoofs(numberOfPanels);
+
+            updateStructureCount(); // Trigger update for structures based on new panel count/footprint
+        }
+
+        // Panel dimensions (approximate area per panel in m²)
+        const panelDimensions = {
+            '410': 1.7, // Example: 1.7m² per 410Wp panel
+            '450': 1.8, // Example: 1.8m² per 450Wp panel
+            '500': 2.0, // Example: 2.0m² per 500Wp panel
+            '550': 2.2  // Example: 2.2m² per 550Wp panel
+        };
+
+        // Function to update the number of mounting structures
+        function updateStructureCount() {
+            const totalFootprint = parseFloat(document.getElementById('panelFootprintTotal').value); // Use the total footprint of all panels
+            const structuresPerSqMeterDensity = 1; // 1 piece per 1 square meter of panel footprint (1:1 ratio)
+
+            let numberOfStructures = 0;
+            if (!isNaN(totalFootprint) && totalFootprint > 0) {
+                numberOfStructures = Math.ceil(totalFootprint * structuresPerSqMeterDensity);
+            }
+            document.getElementById('structureCount').value = numberOfStructures.toFixed(0);
+            updateComponentTotal('structure'); // Update the total cost for structures
+        }
+
+
+        // New function to recommend Solax inverter configuration (single inverter, closest to upper limit)
+        function recommendSolaxInverter(fveKWp) {
+            const solaxInverterSizes = [5, 6, 8, 10, 12, 15, 20, 25, 30]; 
+            let recommendationText = '';
+            let recommendedSize = null;
+
+            if (isNaN(fveKWp) || fveKWp <= 0) {
+                recommendationText = 'Zadejte platné vstupní údaje pro doporučení střídače.';
+            } else {
+                for (let i = 0; i < solaxInverterSizes.length; i++) {
+                    if (solaxInverterSizes[i] >= fveKWp) {
+                        recommendedSize = solaxInverterSizes[i];
+                        break;
+                    }
+                }
+
+                if (recommendedSize === null) {
+                    recommendedSize = solaxInverterSizes[solaxInverterSizes.length - 1];
+                    recommendationText = `Doporučená FVE (${fveKWp.toFixed(2)} kWp) přesahuje standardní rozsah jednoho střídače. Doporučujeme největší dostupný Solax střídač: <strong>${recommendedSize} kW</strong>. Pro optimální výkon zvažte instalaci více střídačů.`;
+                } else {
+                    recommendationText = `Na základě doporučené velikosti FVE ${fveKWp.toFixed(2)} kWp doporučujeme jeden Solax střídač o výkonu: <strong>${recommendedSize} kW</strong>.`;
+                }
+            }
+            document.getElementById('inverterRecommendationText').innerHTML = recommendationText;
+        }
+
+        // Default monthly production percentages for Central Europe (sums to 100%)
+        const defaultMonthlyProductionPercentages = {
+            'prodJan': 2.5, 'prodFeb': 3.5, 'prodMar': 8.0,
+            'prodApr': 11.0, 'prodMay': 13.0, 'prodJun': 14.0,
+            'prodJul': 13.0, 'prodAug': 12.0, 'prodSep': 10.0,
+            'prodOct': 8.0, 'prodNov': 3.5, 'prodDec': 1.5
+        };
+
+        // Toggle monthly production editability
+        function toggleMonthlyProductionEditability() {
+            const checkbox = document.getElementById('editMonthlyProduction');
+            const monthInputs = [
+                document.getElementById('prodJan'), document.getElementById('prodFeb'), document.getElementById('prodMar'),
+                document.getElementById('prodApr'), document.getElementById('prodMay'), document.getElementById('prodJun'),
+                document.getElementById('prodJul'), document.getElementById('prodAug'), document.getElementById('prodSep'),
+                document.getElementById('prodOct'), document.getElementById('prodNov'), document.getElementById('prodDec')
+            ];
+
+            monthInputs.forEach(input => {
+                input.readOnly = !checkbox.checked;
+            });
+            validateMonthlyProduction(); // Re-validate after toggling
+        }
+
+        // Validate monthly production percentages sum to 100%
+        function validateMonthlyProduction() {
+            const monthInputs = [
+                document.getElementById('prodJan'), document.getElementById('prodFeb'), document.getElementById('prodMar'),
+                document.getElementById('prodApr'), document.getElementById('prodMay'), document.getElementById('prodJun'),
+                document.getElementById('prodJul'), document.getElementById('prodAug'), document.getElementById('prodSep'),
+                document.getElementById('prodOct'), document.getElementById('prodNov'), document.getElementById('prodDec')
+            ];
+            let sum = 0;
+            monthInputs.forEach(input => {
+                sum += parseFloat(input.value) || 0;
+            });
+
+            const sumElement = document.getElementById('monthlyProductionSum');
+            if (Math.abs(sum - 100) > 0.1) { // Allow for small floating point inaccuracies
+                sumElement.textContent = `Součet měsíčních podílů: ${sum.toFixed(1)}% (Měl by být 100%)`;
+                sumElement.style.color = 'red';
+            } else {
+                sumElement.textContent = `Součet měsíčních podílů: ${sum.toFixed(1)}% (OK)`;
+                sumElement.style.color = 'green';
+            }
+        }
+
+        // Function to add a new roof section
+        function addRoofSection() {
+            const roofSectionsContainer = document.getElementById('roofSectionsContainer');
+            const panelsPerRoofInputContainer = document.getElementById('panelsPerRoofInputContainer');
+
+            const currentSectionIndex = roofSectionCount++; // Use post-increment to get 0, 1, 2...
+            
+            // Add roof section inputs
+            const newRoofSectionDiv = document.createElement('div');
+            newRoofSectionDiv.className = 'roof-section';
+            newRoofSectionDiv.id = `roofSection_${currentSectionIndex}`;
+            newRoofSectionDiv.innerHTML = `
+                <div class="roof-section-header">
+                    <h4>Plocha střechy ${currentSectionIndex + 1}</h4>
+                    ${currentSectionIndex > 0 ? `<button type="button" class="remove-roof-btn" onclick="removeRoofSection('roofSection_${currentSectionIndex}')">Odebrat</button>` : ''}
+                </div>
+                <div class="grid-cols-2">
+                    <div class="input-group">
+                        <label for="roofArea_${currentSectionIndex}">Plocha střechy (m²):</label>
+                        <input type="number" id="roofArea_${currentSectionIndex}" value="${currentSectionIndex === 0 ? 100 : 50}" min="10" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="roofInclination_${currentSectionIndex}">Sklon střechy (stupně):</label>
+                        <input type="number" id="roofInclination_${currentSectionIndex}" value="${currentSectionIndex === 0 ? 35 : 25}" min="0" max="90" oninput="handleConsumptionChange()">
+                    </div>
+                    <div class="input-group">
+                        <label for="roofOrientation_${currentSectionIndex}">Orientace střechy:</label>
+                        <select id="roofOrientation_${currentSectionIndex}" onchange="handleConsumptionChange()">
+                            <option value="jih" ${currentSectionIndex === 0 ? 'selected' : ''}>Jih</option>
+                            <option value="jihovychod">Jihovýchod</option>
+                            <option value="jihozapad">Jihozápad</option>
+                            <option value="vychod" ${currentSectionIndex === 1 ? 'selected' : ''}>Východ</option>
+                            <option value="zapad">Západ</option>
+                            <option value="sever">Sever</option>
+                        </select>
+                    </div>
+                </div>
+            `;
+            roofSectionsContainer.appendChild(newRoofSectionDiv);
+
+            // Add corresponding panels per roof input to the panelsPerRoofInputContainer
+            const newPanelsPerRoofInputDiv = document.createElement('div');
+            newPanelsPerRoofInputDiv.className = 'input-group panels-per-roof-item';
+            newPanelsPerRoofInputDiv.id = `panelsInputForRoof_${currentSectionIndex}`;
+            newPanelsPerRoofInputDiv.innerHTML = `
+                <label for="panelsOnRoof_${currentSectionIndex}">Panely na ploše ${currentSectionIndex + 1}: <span id="panelsOnRoofSuggestion_${currentSectionIndex}" class="panel-suggestion"></span></label>
+                <input type="number" id="panelsOnRoof_${currentSectionIndex}" value="0" min="0" oninput="updateTotalPanelsFromRoofs();">
+            `;
+            panelsPerRoofInputContainer.appendChild(newPanelsPerRoofInputDiv);
+
+            handleConsumptionChange(); // Recalculate after adding a new section
+        }
+
+        // Function to remove a roof section
+        function removeRoofSection(sectionId) {
+            const roofSectionToRemove = document.getElementById(sectionId);
+            const panelsInputId = `panelsInputForRoof_${sectionId.split('_')[1]}`;
+            const panelsInputToRemove = document.getElementById(panelsInputId);
+
+            if (roofSectionToRemove) {
+                roofSectionToRemove.remove();
+            }
+            if (panelsInputToRemove) {
+                panelsInputToRemove.remove();
+            }
+            handleConsumptionChange(); // Recalculate after removing a section
+        }
+
+        // Distributes the total recommended panels to individual roof sections
+        function distributePanelsToRoofs(totalPanels) {
+            const roofSections = document.querySelectorAll('.roof-section');
+            const panelWattage = parseFloat(document.getElementById('panelWattage').value);
+            
+            let totalTheoreticalRoofKWp = 0; // Sum of max kWp from all roof areas
+            roofSections.forEach(section => {
+                const sectionId = section.id.split('_')[1];
+                const roofArea = parseFloat(document.getElementById(`roofArea_${sectionId}`).value);
+                if (!isNaN(roofArea) && roofArea > 0) {
+                    totalTheoreticalRoofKWp += (roofArea / 5); // Assuming 5m2/kWp
+                }
+            });
+
+            if (totalTheoreticalRoofKWp > 0 && !isNaN(totalPanels) && totalPanels > 0) {
+                roofSections.forEach((section, index) => {
+                    const sectionId = section.id.split('_')[1];
+                    const roofArea = parseFloat(document.getElementById(`roofArea_${sectionId}`).value);
+                    const panelsOnRoofInput = document.getElementById(`panelsOnRoof_${sectionId}`);
+                    const panelsOnRoofSuggestionSpan = document.getElementById(`panelsOnRoofSuggestion_${sectionId}`);
+
+
+                    if (!isNaN(roofArea) && roofArea > 0) {
+                        const sectionKWpCapacity = roofArea / 5;
+                        const sectionContributionRatio = sectionKWpCapacity / totalTheoreticalRoofKWp;
+                        let panelsForThisSection = Math.round(totalPanels * sectionContributionRatio);
+
+                        // Ensure no negative panels and do not exceed roof capacity
+                        const maxPanelsForSection = Math.floor((roofArea / 1.15) / (panelDimensions[panelWattage] || 1)); // Max panels considering spacing
+                        panelsForThisSection = Math.min(panelsForThisSection, maxPanelsForSection);
+                        panelsForThisSection = Math.max(0, panelsForThisSection);
+
+                        // Update the suggestion span
+                        if (panelsOnRoofSuggestionSpan) {
+                            panelsOnRoofSuggestionSpan.textContent = `(Doporučeno: ${panelsForThisSection} ks)`;
+                        }
+                        // Only pre-fill the input if it's currently empty or zero
+                        if (parseFloat(panelsOnRoofInput.value) === 0 || panelsOnRoofInput.value.trim() === '') {
+                             panelsOnRoofInput.value = panelsForThisSection;
+                        }
+                        
+                    } else {
+                        if (panelsOnRoofSuggestionSpan) {
+                            panelsOnRoofSuggestionSpan.textContent = `(N/A)`;
+                        }
+                        if (parseFloat(panelsOnRoofInput.value) === 0 || panelsOnRoofInput.value.trim() === '') {
+                            panelsOnRoofInput.value = 0;
+                        }
+                    }
+                });
+
+            } else {
+                roofSections.forEach(section => {
+                    const sectionId = section.id.split('_')[1];
+                    const panelsOnRoofSuggestionSpan = document.getElementById(`panelsOnRoofSuggestion_${sectionId}`);
+                    const panelsOnRoofInput = document.getElementById(`panelsOnRoof_${sectionId}`);
+                    if (panelsOnRoofSuggestionSpan) {
+                        panelsOnRoofSuggestionSpan.textContent = `(N/A)`;
+                    }
+                    if (parseFloat(panelsOnRoofInput.value) === 0 || panelsOnRoofInput.value.trim() === '') {
+                        panelsOnRoofInput.value = 0;
+                    }
+                });
+            }
+            updateTotalPanelsFromRoofs(); // Ensure main panelsCount is updated based on user's manual inputs
+        }
+
+        // Sums up panels from all roof sections and updates the main panelsCount field
+        function updateTotalPanelsFromRoofs() {
+            let totalPanelsSum = 0;
+            document.querySelectorAll('.panels-per-roof-item input[type="number"]').forEach(input => {
+                totalPanelsSum += parseFloat(input.value) || 0;
+            });
+            document.getElementById('panelsCount').value = totalPanelsSum;
+            updateComponentTotal('panels'); // Update the total cost for panels
+            updateStructureCount(); // Update structure count based on new total panels
+        }
+
+
+        // Initialize all totals and preliminary recommendation on load
+        window.onload = function() {
+            // Add the first roof section
+            addRoofSection(); 
+
+            const components = ['panels', 'optimizers', 'inverter', 'structure', 'distributorsAC', 'distributorsDC', 'installation', 'battery', 'administrative'];
+            components.forEach(updateComponentTotal);
+            toggleConsumptionInput(); // Set initial state of consumption inputs
+            toggleSurplusSale(); // Set initial state of surplus sale input
+            
+            // Set default monthly production percentages and make them readonly
+            for (const monthId in defaultMonthlyProductionPercentages) {
+                document.getElementById(monthId).value = defaultMonthlyProductionPercentages[monthId];
+                // Initial state is readonly, so no need to explicitly set it here,
+                // it's handled by toggleMonthlyProductionEditability on load.
+            }
+            toggleMonthlyProductionEditability(); // Call to set initial readonly state and validate
+
+
+            // Event listeners for new fields that affect PPA price
+            document.getElementById('currentKwhPriceToTenants').addEventListener('input', () => {
+                isPpaPriceManuallyEdited = false; // Reset flag when source inputs change
+                updatePpaPriceFromDiscount();
+            });
+            document.getElementById('discountPercentage').addEventListener('input', () => {
+                isPpaPriceManuallyEdited = false; // Reset flag when source inputs change
+                updatePpaPriceFromDiscount();
+            });
+            // Event listener for ppaPrice itself
+            document.getElementById('ppaPrice').addEventListener('input', () => {
+                isPpaPriceManuallyEdited = true;
+            });
+
+            // Initial calculation and recommendation, including PPA price
+            handleConsumptionChange(); 
+        };
+
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('hidden', !show);
+            document.getElementById('calculateBtn').disabled = show;
+        }
+
+        function showMessage(elementId, message, isError = false) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.classList.toggle('hidden', !message);
+            if (isError) {
+                element.classList.add('error-message');
+            } else {
+                element.classList.remove('error-error');
+            }
+        }
+
+        function calculateFVE() {
+            showLoading(true);
+            showMessage('errorMessage', '', false); // Clear previous errors
+            document.getElementById('results').classList.add('hidden'); // Hide previous results
+            // No need to call handleConsumptionChange here, it's already triggered by input changes
+            // and we want to use the current state of inputs for final calculation.
+
+            setTimeout(() => { // Simulate a small delay for calculation
+                try {
+                    // 1. Získání vstupních dat
+                    const panelWattage = parseFloat(document.getElementById('panelWattage').value);
+
+                    const annualConsumption = getAnnualConsumption(); // Use the helper function for consumption
+                    const useSurplusSale = document.getElementById('useSurplusSale').checked; // Get checkbox state
+
+                    // Get monthly production percentages (now read from readonly fields)
+                    const monthlyProductionPercentages = [
+                        parseFloat(document.getElementById('prodJan').value) / 100,
+                        parseFloat(document.getElementById('prodFeb').value) / 100,
+                        parseFloat(document.getElementById('prodMar').value) / 100,
+                        parseFloat(document.getElementById('prodApr').value) / 100,
+                        parseFloat(document.getElementById('prodMay').value) / 100,
+                        parseFloat(document.getElementById('prodJun').value) / 100,
+                        parseFloat(document.getElementById('prodJul').value) / 100,
+                        parseFloat(document.getElementById('prodAug').value) / 100,
+                        parseFloat(document.getElementById('prodSep').value) / 100,
+                        parseFloat(document.getElementById('prodOct').value) / 100,
+                        parseFloat(document.getElementById('prodNov').value) / 100,
+                        parseFloat(document.getElementById('prodDec').value) / 100
+                    ];
+                    // Validate monthly percentages sum to 100%
+                    const sumMonthlyPercentages = monthlyProductionPercentages.reduce((sum, current) => sum + current, 0);
+                    if (Math.abs(sumMonthlyPercentages - 1) > 0.01) { // Check if sum is close to 1 (100%)
+                        showMessage('errorMessage', 'Součet měsíčních podílů výroby musí být 100%. Prosím, zkontrolujte.', true);
+                        showLoading(false);
+                        return;
+                    }
+
+
+                    // Read calculated total costs from the readonly fields for FIXED components
+                    const fixedComponentCosts = [
+                        parseFloat(document.getElementById('costPanels').value),
+                        parseFloat(document.getElementById('costOptimizers').value),
+                        parseFloat(document.getElementById('costInverter').value),
+                        parseFloat(document.getElementById('costStructure').value),
+                        parseFloat(document.getElementById('costDistributorsAC').value),
+                        parseFloat(document.getElementById('costDistributorsDC').value),
+                        parseFloat(document.getElementById('costInstallation').value),
+                        parseFloat(document.getElementById('costBattery').value),
+                        parseFloat(document.getElementById('costAdministrative').value)
+                    ];
+
+                    // Read calculated total costs for CUSTOM components
+                    let customComponentTotalCosts = 0;
+                    const customTotalFields = document.querySelectorAll('.custom-total-field');
+                    customTotalFields.forEach(field => {
+                        customComponentTotalCosts += parseFloat(field.value);
+                    });
+
+
+                    const ppaPrice = parseFloat(document.getElementById('ppaPrice').value); // Get the final PPA price (potentially manually edited)
+                    let surplusPrice = parseFloat(document.getElementById('surplusPrice').value);
+                    if (!useSurplusSale) { // If checkbox is not checked, set surplus price to 0 for calculations
+                        surplusPrice = 0;
+                    }
+
+                    const roofRentalFee = parseFloat(document.getElementById('roofRentalFee').value);
+                    const annualMaintenance = parseFloat(document.getElementById('annualMaintenance').value);
+                    const annualInsurance = parseFloat(document.getElementById('annualInsurance').value);
+                    const degradationRate = parseFloat(document.getElementById('degradationRate').value) / 100; // Convert to decimal
+                    const subsidyPercentage = parseFloat(document.getElementById('subsidyPercentage').value) / 100; // Convert to decimal
+                    const discountRate = parseFloat(document.getElementById('discountRate').value) / 100; // Convert to decimal
+
+                    // Validace vstupů
+                    if (isNaN(annualConsumption) || annualConsumption <= 0 || // Validate annualConsumption
+                        fixedComponentCosts.some(isNaN) || fixedComponentCosts.some(val => val < 0) ||
+                        isNaN(customComponentTotalCosts) || customComponentTotalCosts < 0 || // Validate summed custom costs
+                        isNaN(ppaPrice) || ppaPrice <= 0 ||
+                        isNaN(surplusPrice) || surplusPrice < 0 || // Surplus price can be 0 now
+                        isNaN(roofRentalFee) || roofRentalFee < 0 ||
+                        isNaN(annualMaintenance) || annualMaintenance < 0 ||
+                        isNaN(annualInsurance) || annualInsurance < 0 ||
+                        isNaN(degradationRate) || degradationRate < 0 || degradationRate > 1 ||
+                        isNaN(subsidyPercentage) || subsidyPercentage < 0 || subsidyPercentage > 1 ||
+                        isNaN(discountRate) || discountRate < 0 ||
+                        isNaN(panelWattage) || panelWattage <= 0
+                    ) {
+                        showMessage('errorMessage', 'Prosím, zadejte platné hodnoty pro všechna pole. Číselné hodnoty musí být kladné.', true);
+                        showLoading(false);
+                        return;
+                    }
+
+                    // 2. Odhadované parametry a výpočty
+
+                    const recommendedFVE_kWp = calculateRecommendedFVEkWp(); // Get total recommended FVE kWp from all sections
+
+                    // Use the total panels from user input in the PV panels section
+                    const actualPanelsCount = parseFloat(document.getElementById('panelsCount').value);
+                    const actualFVE_kWp = (actualPanelsCount * panelWattage) / 1000; // Actual kWp based on user's panel count
+
+                    let initialAnnualProduction = 0;
+                    const roofSections = document.querySelectorAll('.roof-section');
+                    
+                    // Calculate initial annual production based on user's panel distribution across roofs
+                    roofSections.forEach(section => {
+                        const sectionId = section.id.split('_')[1];
+                        const panelsOnRoof = parseFloat(document.getElementById(`panelsOnRoof_${sectionId}`).value);
+                        const roofInclination = parseFloat(document.getElementById(`roofInclination_${sectionId}`).value);
+                        const roofOrientation = document.getElementById(`roofOrientation_${sectionId}`).value;
+
+                        if (!isNaN(panelsOnRoof) && panelsOnRoof > 0) {
+                            const orientationFactor = {
+                                'jih': 1.0, 'jihovychod': 0.98, 'jihozapad': 0.98,
+                                'vychod': 0.9, 'zapad': 0.9, 'sever': 0.6
+                            }[roofOrientation];
+
+                            let inclinationFactor = 1.0;
+                            if (roofInclination < 20 || roofInclination > 50) {
+                                inclinationFactor = 0.9;
+                            } else if (roofInclination < 25 || roofInclination > 40) {
+                                inclinationFactor = 0.95;
+                            }
+                            // Production from this section based on actual panels and factors
+                            initialAnnualProduction += (panelsOnRoof * panelWattage / 1000) * 1000 * orientationFactor * inclinationFactor;
+                        }
+                    });
+                    
+                    // If no panels are specified on roofs, fall back to overall recommended FVE_kWp production
+                    if (initialAnnualProduction === 0 && recommendedFVE_kWp > 0) {
+                        // This fallback ensures a value if user hasn't distributed panels yet but overall FVE is recommended
+                        // This might not be ideal if user intends 0 panels, but handles cases where inputs are just not set yet.
+                        // A more robust solution might involve a warning if total panels on roofs != panelsCount.
+                        initialAnnualProduction = recommendedFVE_kWp * 1000; 
+                    }
+
+
+                    // Celkové investiční náklady - nyní sečteme pevné a dynamické součty
+                    let totalInvestmentCost = fixedComponentCosts.reduce((sum, current) => sum + current, 0) + customComponentTotalCosts;
+
+                    // Aplikace dotace
+                    const subsidyAmount = totalInvestmentCost * subsidyPercentage;
+                    totalInvestmentCost -= subsidyAmount;
+
+                    // Roční příjmy a náklady
+                    const monthlyConsumptionEvenlyDistributed = annualConsumption / 12; // Distribute annual consumption evenly for simplicity
+
+                    // --- NPV Calculation with Monthly Production ---
+                    const ppaTermYears = 15;
+                    let npv = -totalInvestmentCost; // Počáteční investice je negativní tok
+                    let totalAnnualRevenueSum = 0; // For displaying average annual revenue
+                    let totalAnnualOperatingCostsSum = 0; // For displaying average annual operating costs
+                    let initialPpaRevenue = 0; 
+                    let initialSurplusRevenue = 0; 
+
+                    let npvNoRental = -totalInvestmentCost; // For calculating recommended rental fee
+                    let npvChangePerUnitRental = 0; // For calculating recommended rental fee
+
+                    for (let year = 1; year <= ppaTermYears; year++) {
+                        let annualProductionForThisYear = initialAnnualProduction * Math.pow((1 - degradationRate), year - 1); // Degradation applied annually
+                        let yearNetCashFlow = 0;
+                        let annualRevenuePPAThisYear = 0;
+                        let annualRevenueSurplusThisYear = 0;
+                        let annualRoofRentalCostThisYear = 0;
+
+                        for (let month = 0; month < 12; month++) {
+                            const monthlyProduction = annualProductionForThisYear * monthlyProductionPercentages[month];
+                            const monthlyConsumption = monthlyConsumptionEvenlyDistributed; // Assuming even monthly consumption
+
+                            const monthlyRevenuePPA = Math.min(monthlyProduction, monthlyConsumption) * ppaPrice;
+                            const monthlyRevenueSurplus = Math.max(0, monthlyProduction - monthlyConsumption) * surplusPrice;
+                            const monthlyRoofRentalCost = monthlyProduction * roofRentalFee;
+
+                            annualRevenuePPAThisYear += monthlyRevenuePPA;
+                            annualRevenueSurplusThisYear += monthlyRevenueSurplus;
+                            annualRoofRentalCostThisYear += monthlyRoofRentalCost;
+                        }
+
+                        const totalAnnualRevenueThisYear = annualRevenuePPAThisYear + annualRevenueSurplusThisYear;
+                        const totalAnnualOperatingCostsThisYear = annualMaintenance + annualInsurance + annualRoofRentalCostThisYear;
+
+                        yearNetCashFlow = totalAnnualRevenueThisYear - totalAnnualOperatingCostsThisYear;
+                        npv += yearNetCashFlow / Math.pow(1 + discountRate, year);
+
+                        // For recommended rental fee calculation
+                        const totalRevenueNoRentalThisYear = (annualRevenuePPAThisYear + annualRevenueSurplusThisYear) - annualRoofRentalCostThisYear; // Remove current rental cost
+                        npvNoRental += (totalRevenueNoRentalThisYear - (annualMaintenance + annualInsurance)) / Math.pow(1 + discountRate, year);
+                        npvChangePerUnitRental -= (annualProductionForThisYear) / Math.pow(1 + discountRate, year);
+
+
+                        // For displaying initial average values in the results section
+                        if (year === 1) {
+                            totalAnnualRevenueSum = totalAnnualRevenueThisYear;
+                            totalAnnualOperatingCostsSum = totalAnnualOperatingCostsThisYear;
+                            initialPpaRevenue = annualRevenuePPAThisYear; // Assign for year 1
+                            initialSurplusRevenue = annualRevenueSurplusThisYear; // Assign for year 1
+                        }
+                    }
+
+                    const initialNetAnnualIncome = totalAnnualRevenueSum - totalAnnualOperatingCostsSum; // Using the sums from the first year for display
+
+                    // Výpočet návratnosti (jednoduchá doba návratnosti)
+                    let paybackPeriod = totalInvestmentCost / initialNetAnnualIncome;
+                    if (initialNetAnnualIncome <= 0) {
+                        paybackPeriod = Infinity; // Projekt se nikdy nevrátí
+                    }
+
+                    // Rentabilita
+                    const projectRentability = npv > 0 ? 'Rentabilní ✅' : 'Nerentabilní ❌';
+
+                    // Calculate recommended rental fee
+                    let recommendedRentalFee = 0;
+                    const targetNPVForRental = 1; // Small positive NPV to ensure profitability
+                    if (npvChangePerUnitRental !== 0) {
+                        recommendedRentalFee = (targetNPVForRental - npvNoRental) / npvChangePerUnitRental;
+                    }
+                    if (recommendedRentalFee < 0) recommendedRentalFee = 0; // Cannot have negative rental fee
+
+                    document.getElementById('recommendedRoofRentalFeeDisplay').textContent = `(Doporučeno: ${recommendedRentalFee.toFixed(2)} Kč/kWh pro NPV > 0)`;
+
+
+                    // 3. Zobrazení výsledků
+                    document.getElementById('recommendedFVE').textContent = `${recommendedFVE_kWp.toFixed(2)} kWp`;
+                    document.getElementById('annualProduction').textContent = `${initialAnnualProduction.toFixed(0)} kWh/rok`;
+                    document.getElementById('annualConsumptionEstimate').textContent = `${annualConsumption.toFixed(0)} kWh/rok`;
+                    document.getElementById('totalInvestment').textContent = `${totalInvestmentCost.toFixed(0)} Kč`;
+                    document.getElementById('paybackPeriod').textContent = `${paybackPeriod === Infinity ? 'N/A (Projekt se nevrátí)' : paybackPeriod.toFixed(1) + ' let'}`;
+                    document.getElementById('npvValue').textContent = `${npv.toFixed(0)} Kč (${(discountRate * 100).toFixed(1)} % diskont)`;
+                    document.getElementById('projectRentability').textContent = projectRentability;
+
+                    document.getElementById('ppaRevenue').textContent = `${initialPpaRevenue.toFixed(0)} Kč`; // Use the stored value
+                    document.getElementById('surplusRevenue').textContent = `${initialSurplusRevenue.toFixed(0)} Kč`; // Use the stored value
+                    document.getElementById('totalAnnualRevenue').textContent = `${totalAnnualRevenueSum.toFixed(0)} Kč`;
+                    document.getElementById('roofRentalCost').textContent = `${(initialAnnualProduction * roofRentalFee).toFixed(0)} Kč`; // Roof rental based on initial production
+                    document.getElementById('totalAnnualOpEx').textContent = `${totalAnnualOperatingCostsSum.toFixed(0)} Kč`;
+                    document.getElementById('netAnnualIncome').textContent = `${initialNetAnnualIncome.toFixed(0)} Kč`;
+
+                    document.getElementById('breakdownPanels').textContent = `${parseFloat(document.getElementById('costPanels').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownOptimizers').textContent = `${parseFloat(document.getElementById('costOptimizers').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownInverter').textContent = `${parseFloat(document.getElementById('costInverter').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownStructure').textContent = `${parseFloat(document.getElementById('costStructure').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownDistributorsAC').textContent = `${parseFloat(document.getElementById('costDistributorsAC').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownDistributorsDC').textContent = `${parseFloat(document.getElementById('costDistributorsDC').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownInstallation').textContent = `${parseFloat(document.getElementById('costInstallation').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownBattery').textContent = `${parseFloat(document.getElementById('costBattery').value).toFixed(0)} Kč`;
+                    document.getElementById('breakdownAdministrative').textContent = `${parseFloat(document.getElementById('costAdministrative').value).toFixed(0)} Kč`;
+
+                    // Update breakdown for custom components
+                    const customBreakdownContainer = document.querySelector('.custom-breakdown-items');
+                    customBreakdownContainer.innerHTML = ''; // Clear previous custom breakdown
+                    document.querySelectorAll('.custom-component-row').forEach(row => {
+                        const idPrefix = row.id.replace('customComponent_', 'custom_');
+                        const componentName = document.getElementById(`${idPrefix}Name`).value;
+                        const componentTotal = parseFloat(document.getElementById(`${idPrefix}Total`).value);
+
+                        if (!isNaN(componentTotal) && componentTotal > 0) {
+                            const breakdownItem = document.createElement('div');
+                            breakdownItem.className = 'result-item';
+                            breakdownItem.innerHTML = `<span>${componentName}:</span><strong>${componentTotal.toFixed(0)} Kč</strong>`;
+                            customBreakdownContainer.appendChild(breakdownItem);
+                        }
+                    });
+
+                    // Material Breakdown (Counts)
+                    const panelsCount = parseFloat(document.getElementById('panelsCount').value);
+                    const inverterCount = parseFloat(document.getElementById('inverterCount').value);
+                    const panelWattageSelected = parseFloat(document.getElementById('panelWattage').value);
+                    const panelAreaPerPiece = panelDimensions[panelWattageSelected] || 0;
+                    const totalFootprint = panelsCount * panelAreaPerPiece * 1.15; // 15% for spacing
+
+                    document.getElementById('breakdownPanelsMaterial').textContent = `${panelsCount.toFixed(0)} ks`;
+                    document.getElementById('breakdownInverterMaterial').textContent = `${inverterCount.toFixed(0)} ks`;
+
+                    const customMaterialBreakdownContainer = document.getElementById('customMaterialBreakdownItems');
+                    customMaterialBreakdownContainer.innerHTML = ''; // Clear previous custom material breakdown
+
+                    document.querySelectorAll('.custom-component-row').forEach(row => {
+                        const idPrefix = row.id.replace('customComponent_', 'custom_');
+                        const componentName = document.getElementById(`${idPrefix}Name`).value;
+                        const componentCount = parseFloat(document.getElementById(`${idPrefix}Count`).value);
+
+                        if (!isNaN(componentCount) && componentCount > 0) {
+                            const breakdownItem = document.createElement('div');
+                            breakdownItem.className = 'result-item';
+                            breakdownItem.innerHTML = `<span>${componentName}:</span><strong>${componentCount.toFixed(0)} ks</strong>`;
+                            customMaterialBreakdownContainer.appendChild(breakdownItem);
+                        }
+                    });
+
+                    // Per-roof section panel breakdown
+                    const perRoofSectionBreakdownContainer = document.getElementById('perRoofSectionBreakdown');
+                    perRoofSectionBreakdownContainer.innerHTML = ''; // Clear previous breakdown
+
+                    document.querySelectorAll('.roof-section').forEach(section => {
+                        const sectionId = section.id.split('_')[1];
+                        const panelsOnRoof = parseFloat(document.getElementById(`panelsOnRoof_${sectionId}`).value);
+                        const roofInclination = parseFloat(document.getElementById(`roofInclination_${sectionId}`).value);
+                        const roofOrientation = document.getElementById(`roofOrientation_${sectionId}`).value;
+
+                        if (!isNaN(panelsOnRoof) && panelsOnRoof > 0) {
+                            const breakdownItem = document.createElement('div');
+                            breakdownItem.className = 'result-item ml-4'; // Indent slightly
+                            breakdownItem.innerHTML = `<span>- Plocha ${parseInt(sectionId) + 1} (${roofOrientation}, ${roofInclination}°):</span><strong>${panelsOnRoof.toFixed(0)} ks panelů</strong>`;
+                            perRoofSectionBreakdownContainer.appendChild(breakdownItem);
+                        }
+                    });
+
+
+                    document.getElementById('breakdownFootprint').textContent = `${totalFootprint.toFixed(2)} m²`; // Display total footprint
+                    document.getElementById('breakdownSubsidy').textContent = `${subsidyAmount.toFixed(0)} Kč (${(subsidyPercentage * 100).toFixed(1)} %)`;
+
+                    // --- Profitability Analysis and Suggestions ---
+                    const profitabilityAnalysisText = document.getElementById('profitabilityAnalysisText');
+                    const suggestionsList = document.getElementById('suggestionsList');
+                    suggestionsList.innerHTML = ''; // Clear previous suggestions
+
+                    if (npv > 0) {
+                        profitabilityAnalysisText.innerHTML = `Projekt je **rentabilní** s kladnou čistou současnou hodnotou (NPV) ${npv.toFixed(0)} Kč. To znamená, že investice se vyplatí a generuje zisk nad požadovanou diskontní sazbu.`;
+                        suggestionsList.innerHTML = `
+                            <li>**Gratulujeme!** Projekt vypadá slibně.</li>
+                            <li>Zvažte **optimalizaci** pro maximální využití vlastní spotřeby a minimalizaci přetoků do sítě, zejména v měsících s vysokou produkcí.</li>
+                            <li>Pravidelně **monitorujte** výkon FVE a tržní ceny elektřiny pro případné úpravy strategie.</li>
+                        `;
+                    } else {
+                        profitabilityAnalysisText.innerHTML = `Projekt je **nerentabilní** s zápornou čistou současnou hodnotou (NPV) ${npv.toFixed(0)} Kč. To znamená, že za současných předpokladů investice nepřináší dostatečný zisk a pravděpodobně se nevyplatí.`;
+                        suggestionsList.innerHTML = `
+                            <li>**Zvyšte příjmy:**
+                                <ul>
+                                    <li>Zkuste vyjednat **vyšší prodejní cenu elektřiny** majiteli objektu (PPA).</li>
+                                    <li>Zvažte **zvýšení vlastní spotřeby** objektu nebo možnost **sdílení elektřiny** s dalšími subjekty, pokud je to legislativně možné a ekonomicky výhodné, abyste minimalizovali prodej přebytků do sítě za nižší cenu. Zaměřte se na měsíce s vysokou produkcí, kde vzniká nejvíce přebytků.</li>
+                                </ul>
+                            </li>
+                            <li>**Snižte náklady:**
+                                <ul>
+                                    <li>Prozkoumejte možnosti získání **vyšších dotací nebo bezúročných úvěrů**.</li>
+                                    <li>Hledejte **levnější dodavatele komponent** (panely, střídače, konstrukce) nebo optimalizujte počet kusů.</li>
+                                    <li>Zkuste **snížit náklady na montáž** nebo administrativní poplatky.</li>
+                                    <li>Vyjednejte **nižší poplatek za pronájem střechy** s majitelem objektu.</li>
+                                </ul>
+                            </li>
+                            <li>**Optimalizujte technické parametry:**
+                                <ul>
+                                    <li>Zkontrolujte **orientaci a sklon střechy** – ideální je jih se sklonem 30-35 stupňů. I malé změny mohou ovlivnit výrobu.</li>
+                                    <li>Zvažte **optimalizaci velikosti FVE** tak, aby co nejlépe odpovídala spotřebě objektu a minimalizovala neefektivní přetoky.</li>
+                                    <li>Pokud je to možné, zvažte **bateriové úložiště** pro ukládání energie z měsíců s vysokou produkcí a její využití v měsících s nižší produkcí nebo vyšší spotřebou.</li>
+                                </ul>
+                            </li>
+                            <li>**Finanční optimalizace:**
+                                <ul>
+                                    <li>Zkontrolujte **diskontní sazbu** – nižší diskontní sazba (např. v případě levnějšího financování) zlepší NPV.</li>
+                                </ul>
+                            </li>
+                        `;
+                    }
+
+
+                    document.getElementById('results').classList.remove('hidden');
+
+                    // Store results for customer report (if needed in the future)
+                    lastCalculatedResults = {
+                        recommendedFVE: document.getElementById('recommendedFVE').textContent,
+                        annualProduction: document.getElementById('annualProduction').textContent,
+                        annualConsumptionEstimate: document.getElementById('annualConsumptionEstimate').textContent,
+                        totalFootprint: document.getElementById('breakdownFootprint').textContent,
+                        panelsCount: panelsCount, // Total panels
+                        panelWattage: panelWattage,
+                        inverterRecommendation: document.getElementById('inverterRecommendationText').innerHTML,
+                        currentKwhPriceToTenants: parseFloat(document.getElementById('currentKwhPriceToTenants').value).toFixed(2),
+                        discountPercentage: parseFloat(document.getElementById('discountPercentage').value).toFixed(0),
+                        ppaPrice: parseFloat(document.getElementById('ppaPrice').value).toFixed(2),
+                        surplusPrice: parseFloat(document.getElementById('surplusPrice').value).toFixed(2),
+                        ppaRevenue: initialPpaRevenue.toFixed(0),
+                        surplusRevenue: initialSurplusRevenue.toFixed(0),
+                        totalAnnualRevenue: totalAnnualRevenueSum.toFixed(0),
+                        roofRentalFee: parseFloat(document.getElementById('roofRentalFee').value).toFixed(2),
+                        calculatedRoofRentalCost: (initialAnnualProduction * parseFloat(document.getElementById('roofRentalFee').value)).toFixed(0),
+                        projectRentability: projectRentability,
+                        profitabilityAnalysisText: profitabilityAnalysisText.innerHTML,
+                        suggestionsListHtml: suggestionsList.innerHTML,
+                        roofSectionsData: [] 
+                    };
+
+                    // Collect data for each roof section for the report
+                    document.querySelectorAll('.roof-section').forEach(section => {
+                        const sectionId = section.id.split('_')[1];
+                        const panelsOnRoof = parseFloat(document.getElementById(`panelsOnRoof_${sectionId}`).value);
+                        const roofInclination = parseFloat(document.getElementById(`roofInclination_${sectionId}`).value);
+                        const roofOrientation = document.getElementById(`roofOrientation_${sectionId}`).value;
+                        lastCalculatedResults.roofSectionsData.push({
+                            id: parseInt(sectionId) + 1,
+                            panels: panelsOnRoof,
+                            inclination: roofInclination,
+                            orientation: roofOrientation
+                        });
+                    });
+
+
+                } catch (error) {
+                    showMessage('errorMessage', `Došlo k chybě při výpočtu: ${error.message}`, true);
+                    console.error("Calculation error:", error);
+                } finally {
+                    showLoading(false);
+                }
+            }, 100); // Small delay
+        }
+
+        // The generateCustomerReport function is now completely removed as per your request.
+        // If you decide to add it back, ensure its syntax is correct.
+    </script>
+</body>
+</html>
